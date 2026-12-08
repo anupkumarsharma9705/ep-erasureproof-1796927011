@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ErasureProof fix proposal",
+  "description": "A summary of a proposed fix. The harness captures the git diff itself; this object never carries the patch.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "summary": {
+      "type": "string",
+      "description": "One-paragraph description of the fix."
+    },
+    "root_cause": {
+      "type": "string",
+      "description": "Why personal data survived erasure or reached an outbound sink."
+    },
+    "files_changed": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Repository-relative paths the fix touched."
+    },
+    "risks": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Known risks or follow-ups a human should review."
+    }
+  },
+  "required": ["summary", "root_cause", "files_changed", "risks"]
+}
