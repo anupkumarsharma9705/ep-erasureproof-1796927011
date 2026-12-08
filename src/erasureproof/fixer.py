@@ -54,6 +54,37 @@ class FixVerification:
     error: str | None = None
 
 
+def acceptance_verdict(
+    *, test_status: str, violations_before: int, violations_after: int
+) -> tuple[bool, str, str | None]:
+    """The one acceptance rule, kept pure so it can be tested directly.
+
+    A fix is accepted only when the app's own tests passed AND a fresh canary
+    run reduced the violation count. A canary improvement with unproven tests
+    is not a fix.
+    """
+    if test_status != "passed":
+        return (
+            False,
+            f"Patch rejected: the app's own tests were not proven to pass "
+            f"({test_status}). A canary improvement alone is not enough.",
+            f"app tests {test_status}; fix cannot be accepted",
+        )
+    if violations_after >= violations_before:
+        return (
+            False,
+            f"Patch rejected: violations did not drop "
+            f"({violations_before} → {violations_after}).",
+            "violations did not drop",
+        )
+    return (
+        True,
+        f"Re-run reduced violations from {violations_before} to "
+        f"{violations_after}; the app's own tests passed.",
+        None,
+    )
+
+
 def _git(workspace: Path, args: list[str], *, check: bool = True) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         ["git", "-C", str(workspace), *args],
@@ -358,15 +389,10 @@ def verify_fix(
             error=executed.run.error,
         )
     fixed_summary = store.summary(executed.run.run_id)
-    accepted = fixed_summary.violations < baseline_summary.violations
-    rationale = (
-        f"Re-run reduced violations from {baseline_summary.violations} to {fixed_summary.violations}; "
-        f"the app's own tests {test_status}."
-        if accepted
-        else (
-            f"Patch rejected: violations did not drop "
-            f"({baseline_summary.violations} → {fixed_summary.violations})."
-        )
+    accepted, rationale, error = acceptance_verdict(
+        test_status=test_status,
+        violations_before=baseline_summary.violations,
+        violations_after=fixed_summary.violations,
     )
     _record_patch(
         store,
@@ -394,5 +420,5 @@ def verify_fix(
         violations_before=baseline_summary.violations,
         violations_after=fixed_summary.violations,
         report_path=report_paths.get("html"),
-        error=None if accepted else "violations did not drop",
+        error=error,
     )
