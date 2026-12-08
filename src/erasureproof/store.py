@@ -695,11 +695,22 @@ class Store:
                 "SELECT verdict_class, COUNT(*) AS count FROM verdicts WHERE run_id = ? GROUP BY verdict_class",
                 (run_id,),
             ).fetchall()
+            phases = {
+                row["phase"]
+                for row in conn.execute(
+                    "SELECT DISTINCT phase FROM sweeps WHERE run_id = ?", (run_id,)
+                )
+            }
+            judged_phase = (
+                SweepPhase.POST_TIME_TRAVEL.value
+                if SweepPhase.POST_TIME_TRAVEL.value in phases
+                else SweepPhase.POST_ERASURE.value
+            )
             sinks_with_hits = conn.execute(
                 """SELECT COUNT(DISTINCT sink_id) FROM hits h
                    JOIN sweeps s ON s.id = h.sweep_id
-                   WHERE h.run_id = ? AND s.phase = 'post_erasure'""",
-                (run_id,),
+                   WHERE h.run_id = ? AND s.phase = ?""",
+                (run_id, judged_phase),
             ).fetchone()[0]
         counts = {row["verdict_class"]: row["count"] for row in rows}
         total = sum(counts.values())
