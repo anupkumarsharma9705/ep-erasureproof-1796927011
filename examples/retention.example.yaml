@@ -1,0 +1,28 @@
+# Example retention manifest.
+#
+# A declaration says: "if a canary survives erasure in this scope under these
+# fields, classify it as declared_retention instead of violation."
+#
+# It does not prove age, and it is not a legal opinion. The harness reports
+# presence only. Locations follow the sweeper format:
+#   sqlite: table#rowid.column  (e.g. orders#1.customer_name)
+#   files:  path:line           (e.g. invoices/inv-1.json:4)
+version: 1
+app: canary-kitchen
+
+declarations:
+  - id: invoice-orders-db
+    sink: app-db
+    location: "orders#*"
+    fields: [name, address]
+    basis: invoice and tax-record retention (example declaration)
+    citation: Declared by the app owner. Not a legal opinion.
+    max_days: 2920
+
+  - id: invoice-object-store
+    sink: object-store
+    location: "invoices/*"
+    fields: [name, address]
+    basis: invoice objects retained for tax records (example declaration)
+    citation: Declared by the app owner. Not a legal opinion.
+    max_days: 2920

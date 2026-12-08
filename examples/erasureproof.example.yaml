@@ -1,0 +1,108 @@
+# Example ErasureProof config for a local Compose-style app.
+# Copy with `ep init`, then adjust sinks, flows and retention declarations.
+version: 1
+
+app:
+  name: canary-kitchen
+  repo: .
+  base_url: http://127.0.0.1:8090
+  mode: local
+  health_path: /healthz
+  startup_timeout_seconds: 30
+  request_timeout_seconds: 30
+
+flows:
+  driver: http
+  order: [signup, order, support_ticket, error_trigger]
+  erase: erase
+  steps:
+    signup:
+      method: POST
+      path: /api/signup
+      json:
+        name: ${name}
+        email: ${email}
+        phone: ${phone}
+        password: CanaryPass123!
+      expected_status: [200, 201]
+    order:
+      method: POST
+      path: /api/orders
+      json:
+        item: Masala Dosa
+        quantity: 2
+        address: ${address}
+        phone: ${phone}
+      expected_status: [200, 201]
+    support_ticket:
+      method: POST
+      path: /api/support/tickets
+      json:
+        subject: Canary support request
+        message: Please contact me at ${email} or ${phone}.
+      expected_status: [200, 201]
+    error_trigger:
+      method: GET
+      path: /api/debug/boom
+      expected_status: [500]
+    erase:
+      method: POST
+      path: /api/account/erase
+      json:
+        confirm: true
+      expected_status: [200, 202]
+
+sinks:
+  - id: app-db
+    kind: sqlite
+    options:
+      path: ./data/app.db
+  - id: app-logs
+    kind: logs
+    options:
+      paths: [./data/logs]
+  - id: session-cache
+    kind: files
+    options:
+      root: ./data/cache
+  - id: search-index
+    kind: files
+    options:
+      root: ./data/search
+  - id: object-store
+    kind: files
+    options:
+      root: ./data/objects
+  - id: error-tracker
+    kind: egress
+    options:
+      capture: ./data/egress.jsonl
+  - id: backups
+    kind: files
+    options:
+      root: ./data/backups
+  # Optional adapters (install the matching extra):
+  # - id: app-postgres
+  #   kind: postgres
+  #   options:
+  #     dsn: env:EP_POSTGRES_DSN
+  # - id: app-redis
+  #   kind: redis
+  #   options:
+  #     url: redis://127.0.0.1:6379/0
+  # - id: app-opensearch
+  #   kind: opensearch
+  #   options:
+  #     url: http://127.0.0.1:9200
+  #     index: customers
+
+policy:
+  pack: dpdp-2025.1
+  manifest: erasureproof.retention.yaml
+
+report:
+  out_dir: ep-out
+  title: null
+  open_browser: false
+
+canary_fields: [email, name, phone, address]
