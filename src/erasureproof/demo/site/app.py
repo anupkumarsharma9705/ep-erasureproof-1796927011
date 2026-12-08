@@ -24,7 +24,7 @@ import sqlite3
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -190,7 +190,9 @@ class Data:
             "user": dict(user) if user else None,
             "orders": [dict(order) for order in orders],
         }
-        path = self.backups / "nightly" / f"backup-{int(time.time())}-{user_id}.json"
+        path = self.backups / "nightly" / (
+            f"backup-{int(time.time())}-{secrets.token_hex(2)}-{user_id}.json"
+        )
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
 
@@ -404,16 +406,14 @@ def create_app(data_dir: Path | str, tracker_url: str | None = None) -> FastAPI:
     @app.post("/api/admin/age-account")
     def age_account(body: AgeBody, request: Request) -> dict[str, Any]:
         user = require_user(request)
-        import datetime as dt
-
-        aged = (datetime.now(UTC) - dt.timedelta(days=body.days)).isoformat(timespec="seconds")
+        aged = (datetime.now(UTC) - timedelta(days=body.days)).isoformat(timespec="seconds")
         with data.connect() as conn:
             conn.execute("UPDATE users SET last_active_at = ? WHERE id = ?", (aged, user["id"]))
         return {"user_id": user["id"], "last_active_at": aged}
 
     @app.post("/api/admin/run-retention")
     def run_retention(request: Request) -> dict[str, Any]:
-        cutoff = datetime.now(UTC) - __import__("datetime").timedelta(days=1095)
+        cutoff = datetime.now(UTC) - timedelta(days=1095)
         removed = 0
         with data.connect() as conn:
             rows = conn.execute(

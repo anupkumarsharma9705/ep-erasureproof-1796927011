@@ -33,8 +33,8 @@ On a fresh machine this takes well under a minute and needs no Docker, no networ
 Expected result:
 
 ```text
-baseline: 14 violations, 4 declared retention, 4 unknown
-fix:      0 violations, 4 declared retention, 4 unknown
+baseline: 14 violations, 4 declared retention, 7 unknown
+fix:      0 violations, 4 declared retention, 7 unknown
 tests:    passed
 ```
 

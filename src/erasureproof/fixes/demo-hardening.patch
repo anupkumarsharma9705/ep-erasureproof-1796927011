@@ -18,7 +18,7 @@
          with (self.logs / "app.log").open("a", encoding="utf-8") as handle:
              handle.write(f"{utcnow()} {line}\n")
  
-@@ -352,11 +356,35 @@
+@@ -354,11 +358,35 @@
  
          with data.connect() as conn:
              conn.execute("DELETE FROM support_tickets WHERE user_id = ?", (user_id,))
@@ -59,7 +59,7 @@
          data.append_log(f"account_erased user_id={user_id} email={user['email']} phone={user['phone']}")
          return JSONResponse(
              {
-@@ -378,8 +406,8 @@
+@@ -380,8 +408,8 @@
              "user": (
                  {
                      "id": user["id"],
