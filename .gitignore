@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+dist/
+build/
+
+# Tool output
+ep-out/
+.ep/
+*.db
+*.db-wal
+*.db-shm
+.pytest_cache/
+
+# Disposable demo workspaces and scratch output
+ep-demo/
+ep-demo-*/
+.tmp/
+scratch/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Local env
+.env

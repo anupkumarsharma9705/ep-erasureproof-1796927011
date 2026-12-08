@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ title }}</title>
+<style>
+  :root {
+    --bg: #070b10;
+    --bg-soft: #0c1219;
+    --panel: #0f1720;
+    --panel-2: #121c28;
+    --line: #1d2a3a;
+    --line-soft: #172230;
+    --text: #e8eef7;
+    --muted: #90a1b7;
+    --faint: #5c6f88;
+    --canary: #ffd166;
+    --violation: #ff5c7a;
+    --declared: #f5b85a;
+    --unknown: #7aa2ff;
+    --clear: #38d39f;
+    --mono: ui-monospace, SFMono-Regular, "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+    --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Inter, Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background:
+      radial-gradient(900px 500px at 8% -8%, rgba(255, 209, 102, 0.10), transparent 60%),
+      radial-gradient(700px 420px at 100% 0%, rgba(56, 211, 159, 0.06), transparent 55%),
+      var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 15px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--canary); text-decoration: none; }
+  h1, h2, h3 { margin: 0; line-height: 1.18; letter-spacing: -0.02em; }
+  h1 { font-size: clamp(2rem, 4.4vw, 3.5rem); font-weight: 650; }
+  h2 { font-size: 1.2rem; font-weight: 620; }
+  h3 { font-size: 0.95rem; font-weight: 600; }
+  p { margin: 0; }
+  code, .mono { font-family: var(--mono); font-size: 0.82em; }
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    padding: 18px clamp(20px, 5vw, 64px);
+    border-bottom: 1px solid var(--line-soft);
+    background: rgba(7, 11, 16, 0.72);
+    backdrop-filter: blur(12px);
+    position: sticky; top: 0; z-index: 20;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 650; letter-spacing: -0.01em; }
+  .brand .dot {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: var(--canary);
+    box-shadow: 0 0 0 4px rgba(255, 209, 102, 0.14), 0 0 22px rgba(255, 209, 102, 0.7);
+  }
+  .brand .ver { color: var(--faint); font-family: var(--mono); font-size: 0.7rem; font-weight: 500; }
+  .runmeta { color: var(--muted); font-family: var(--mono); font-size: 0.72rem; text-align: right; }
+  .runmeta b { color: var(--text); font-weight: 500; }
+  main { max-width: 1180px; margin: 0 auto; padding: 0 clamp(20px, 5vw, 64px) 80px; }
+  .hero { padding: clamp(56px, 8vw, 104px) 0 36px; }
+  .kicker {
+    color: var(--canary); font-family: var(--mono); font-size: 0.72rem;
+    letter-spacing: 0.14em; text-transform: uppercase; margin-bottom: 18px;
+    display: flex; align-items: center; gap: 12px;
+  }
+  .kicker::before { content: ""; width: 26px; height: 1px; background: var(--canary); opacity: 0.7; }
+  .hero .sub { color: var(--muted); max-width: 760px; margin-top: 18px; font-size: 1rem; }
+  .hero .sub strong { color: var(--text); font-weight: 600; }
+  .verdict-strip {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px;
+    margin-top: 34px;
+  }
+  .metric {
+    background: linear-gradient(180deg, var(--panel-2), var(--panel));
+    border: 1px solid var(--line);
+    border-radius: 14px; padding: 18px 18px 16px;
+    position: relative; overflow: hidden;
+  }
+  .metric::after {
+    content: ""; position: absolute; inset: auto 0 0 0; height: 2px;
+    background: var(--line); opacity: 0.8;
+  }
+  .metric.violation::after { background: var(--violation); }
+  .metric.declared::after { background: var(--declared); }
+  .metric.unknown::after { background: var(--unknown); }
+  .metric.clear::after { background: var(--clear); }
+  .metric .num { font-family: var(--mono); font-size: 2rem; font-weight: 600; letter-spacing: -0.03em; }
+  .metric.violation .num { color: var(--violation); }
+  .metric.declared .num { color: var(--declared); }
+  .metric.unknown .num { color: var(--unknown); }
+  .metric.clear .num { color: var(--clear); }
+  .metric .label { color: var(--muted); font-size: 0.78rem; margin-top: 4px; }
+  .metric .hint { color: var(--faint); font-size: 0.7rem; margin-top: 6px; font-family: var(--mono); }
+  .compare {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 14px;
+    margin-top: 16px; padding: 12px 16px;
+    border: 1px dashed var(--line); border-radius: 12px;
+    color: var(--muted); font-size: 0.86rem;
+  }
+  .compare b { color: var(--text); }
+  .compare .arrow { color: var(--canary); font-family: var(--mono); }
+  .card {
+    background: linear-gradient(180deg, rgba(18, 28, 40, 0.86), rgba(12, 18, 25, 0.9));
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: clamp(18px, 3vw, 26px);
+    margin-top: 16px;
+  }
+  .card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+  .card-head p { color: var(--muted); font-size: 0.82rem; max-width: 620px; }
+  .steps { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 0; }
+  .steps li {
+    display: flex; align-items: center; gap: 8px;
+    border: 1px solid var(--line); border-radius: 999px;
+    padding: 7px 12px; color: var(--muted); font-size: 0.78rem;
+    background: rgba(7, 11, 16, 0.4);
+  }
+  .steps li .idx {
+    font-family: var(--mono); font-size: 0.66rem; color: var(--canary);
+    border: 1px solid rgba(255, 209, 102, 0.35); border-radius: 50%;
+    width: 18px; height: 18px; display: inline-flex; align-items: center; justify-content: center;
+  }
+  .steps li b { color: var(--text); font-weight: 600; }
+  .map-wrap { position: relative; overflow: hidden; border-radius: 12px; }
+  svg.canary-map { width: 100%; height: auto; display: block; }
+  .map-legend { display: flex; flex-wrap: wrap; gap: 18px; color: var(--faint); font-size: 0.72rem; margin-top: 12px; }
+  .map-legend span { display: inline-flex; align-items: center; gap: 7px; }
+  .swatch { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .swatch.violation { background: var(--violation); box-shadow: 0 0 10px var(--violation); }
+  .swatch.declared { background: var(--declared); }
+  .swatch.unknown { background: var(--unknown); }
+  .swatch.clear { background: var(--clear); }
+  .grid-2 { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(260px, 0.85fr); gap: 16px; align-items: start; }
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+  .filter {
+    cursor: pointer; border: 1px solid var(--line); background: transparent;
+    color: var(--muted); border-radius: 999px; padding: 6px 12px;
+    font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.03em;
+  }
+  .filter.active { border-color: var(--canary); color: var(--canary); background: rgba(255, 209, 102, 0.07); }
+  .finding {
+    border: 1px solid var(--line-soft); border-left: 3px solid var(--line);
+    border-radius: 10px; padding: 14px 16px; margin-bottom: 10px;
+    background: rgba(7, 11, 16, 0.32);
+  }
+  .finding.violation { border-left-color: var(--violation); }
+  .finding.declared_retention { border-left-color: var(--declared); }
+  .finding.unknown { border-left-color: var(--unknown); }
+  .finding-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .badge {
+    font-family: var(--mono); font-size: 0.64rem; letter-spacing: 0.06em;
+    padding: 3px 8px; border-radius: 5px; text-transform: uppercase; font-weight: 600;
+  }
+  .badge.violation { color: var(--violation); background: rgba(255, 92, 122, 0.1); border: 1px solid rgba(255, 92, 122, 0.28); }
+  .badge.declared_retention { color: var(--declared); background: rgba(245, 184, 90, 0.1); border: 1px solid rgba(245, 184, 90, 0.28); }
+  .badge.unknown { color: var(--unknown); background: rgba(122, 162, 255, 0.1); border: 1px solid rgba(122, 162, 255, 0.28); }
+  .finding .sink { font-family: var(--mono); font-size: 0.82rem; color: var(--text); }
+  .finding .loc { font-family: var(--mono); font-size: 0.74rem; color: var(--muted); overflow-wrap: anywhere; }
+  .finding .body { margin-top: 8px; }
+  .finding .why { color: var(--muted); font-size: 0.82rem; }
+  .finding .evidence { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip {
+    font-family: var(--mono); font-size: 0.68rem; color: var(--faint);
+    border: 1px solid var(--line); border-radius: 6px; padding: 2px 7px;
+    background: rgba(7, 11, 16, 0.5);
+  }
+  .context {
+    display: block; margin-top: 8px; padding: 8px 10px;
+    background: #070b10; border: 1px solid var(--line-soft); border-radius: 7px;
+    color: #aebdd0; font-family: var(--mono); font-size: 0.7rem;
+    overflow-wrap: anywhere; white-space: pre-wrap;
+  }
+  .empty { color: var(--faint); font-family: var(--mono); font-size: 0.78rem; padding: 18px 0; }
+  .side-card { margin-top: 0; }
+  .side-card + .side-card { margin-top: 16px; }
+  .kv { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--line-soft); font-size: 0.8rem; }
+  .kv:last-child { border-bottom: 0; }
+  .kv .k { color: var(--muted); }
+  .kv .v { font-family: var(--mono); font-size: 0.74rem; text-align: right; overflow-wrap: anywhere; }
+  .flow-step { display: flex; align-items: center; gap: 9px; padding: 6px 0; font-size: 0.8rem; color: var(--muted); }
+  .flow-step .state { width: 8px; height: 8px; border-radius: 50%; background: var(--clear); flex: 0 0 auto; }
+  .flow-step .state.bad { background: var(--violation); }
+  .flow-step b { color: var(--text); font-weight: 500; }
+  .flow-step .ms { margin-left: auto; font-family: var(--mono); font-size: 0.68rem; color: var(--faint); }
+  .patch-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 14px 0; }
+  .patch-stat { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+  .patch-stat .num { font-family: var(--mono); font-size: 1.35rem; }
+  .patch-stat .label { color: var(--muted); font-size: 0.72rem; }
+  details.diff { margin-top: 12px; border: 1px solid var(--line-soft); border-radius: 10px; overflow: hidden; }
+  details.diff summary { cursor: pointer; padding: 10px 14px; color: var(--muted); font-size: 0.78rem; background: rgba(7, 11, 16, 0.4); }
+  details.diff pre {
+    margin: 0; padding: 14px; overflow: auto; max-height: 420px;
+    background: #06090d; color: #a8b6c9; font-family: var(--mono); font-size: 0.68rem; line-height: 1.55;
+  }
+  .role { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line-soft); font-size: 0.78rem; }
+  .role:last-child { border-bottom: 0; }
+  .role .name { font-family: var(--mono); color: var(--text); }
+  .role .meta { color: var(--faint); font-family: var(--mono); font-size: 0.68rem; }
+  .honest { border-color: rgba(255, 209, 102, 0.22); }
+  .honest ul { margin: 12px 0 0; padding-left: 20px; color: var(--muted); font-size: 0.84rem; }
+  .honest li { margin-bottom: 6px; }
+  .honest .disclaimer { margin-top: 16px; color: var(--faint); font-size: 0.74rem; font-family: var(--mono); }
+  footer {
+    border-top: 1px solid var(--line-soft); color: var(--faint);
+    padding: 26px clamp(20px, 5vw, 64px); font-size: 0.72rem;
+    display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px;
+    font-family: var(--mono);
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.45; }
+  }
+  .pulse { animation: pulse 2.4s ease-in-out infinite; }
+  @media (max-width: 900px) {
+    .verdict-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid-2 { grid-template-columns: 1fr; }
+    .patch-grid { grid-template-columns: 1fr; }
+    .runmeta { display: none; }
+  }
+  @media print {
+    body { background: #fff; color: #111; }
+    .topbar { position: static; background: #fff; border-color: #ddd; }
+    .card, .metric { background: #fff; border-color: #ddd; }
+    .filters { display: none; }
+    .context, details.diff pre { background: #f6f6f6; color: #222; }
+    .finding { break-inside: avoid; }
+    footer { color: #666; }
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="dot"></span> ErasureProof <span class="ver">v{{ bundle.tool.version }}</span></div>
+  <div class="runmeta">run <b>{{ bundle.run.id }}</b> · {{ generated_at }}<br>{{ bundle.run.app_name }} · {{ bundle.run.base_url }}</div>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="kicker">DPDP erasure evidence · {{ bundle.policy.pack_id if bundle.policy else 'dpdp-2025.1' }}</div>
+    <h1>{{ headline }}</h1>
+    <p class="sub">
+      We planted unique synthetic canaries in <strong>{{ bundle.run.app_name }}</strong>, drove the real
+      signup → order → support → error flows, filed an erasure request, and swept every sink this
+      harness can reach. Deterministic code owns every verdict below.
+    </p>
+    <div class="verdict-strip">
+      <div class="metric violation">
+        <div class="num">{{ summary.violations }}</div>
+        <div class="label">violations after erasure</div>
+        <div class="hint">residual, no declared basis</div>
+      </div>
+      <div class="metric declared">
+        <div class="num">{{ summary.declared_retention }}</div>
+        <div class="label">declared lawful retention</div>
+        <div class="hint">presence proven · age not proven</div>
+      </div>
+      <div class="metric unknown">
+        <div class="num">{{ summary.unknown }}</div>
+        <div class="label">unknown scope</div>
+        <div class="hint">flagged for humans · never a pass</div>
+      </div>
+      <div class="metric clear">
+        <div class="num">{{ sink_summary|length }}</div>
+        <div class="label">sinks swept</div>
+        <div class="hint">{{ phase_counts.pre_erasure }} canaries located before erase</div>
+      </div>
+    </div>
+    {% if compare %}
+    <div class="compare">
+      <span>Baseline run <b>{{ compare.run.id }}</b></span>
+      <span><b>{{ compare.summary.violations }}</b> violations · {{ compare.summary.declared_retention }} declared · {{ compare.summary.unknown }} unknown</span>
+      <span class="arrow">→</span>
+      <span>this run <b>{{ summary.violations }}</b> violations · {{ summary.declared_retention }} declared · {{ summary.unknown }} unknown</span>
+    </div>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <h2>The run, in one line</h2>
+      <p>Every phase is persisted. Re-run the suite to reproduce the evidence pack.</p>
+    </div>
+    <ol class="steps">
+      <li><span class="idx">1</span> <b>Map</b> {{ sink_summary|length }} sinks</li>
+      <li><span class="idx">2</span> <b>Seed</b> {{ canaries|length }} canaries</li>
+      <li><span class="idx">3</span> <b>Exercise</b> {{ flows.steps|length if flows else 0 }} flow steps</li>
+      <li><span class="idx">4</span> <b>Sweep</b> {{ phase_counts.pre_erasure }} pre-erase hits</li>
+      <li><span class="idx">5</span> <b>Erase</b> request filed</li>
+      <li><span class="idx">6</span> <b>Re-sweep</b> {{ phase_counts.post_erasure }} post-erase hits</li>
+      <li><span class="idx">7</span> <b>Judge</b> {{ verdicts|length }} verdicts</li>
+      <li><span class="idx">8</span> <b>Prove</b> evidence pack signed</li>
+    </ol>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <h2>Canary map</h2>
+      <p>Each node is a sink. A glowing red node contains a canary after the app claimed deletion. Amber is declared retention, blue is unknown, green is clear after re-sweep.</p>
+    </div>
+    <div class="map-wrap">
+      <svg class="canary-map" viewBox="0 0 900 540" role="img" aria-label="Canary map of sinks">
+        <defs>
+          <filter id="glowRed" x="-80%" y="-80%" width="260%" height="260%">
+            <feGaussianBlur stdDeviation="6" result="blur"/>
+            <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+          <filter id="glowAmber" x="-60%" y="-60%" width="220%" height="220%">
+            <feGaussianBlur stdDeviation="4" result="blur"/>
+            <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+          <radialGradient id="centerFill" cx="50%" cy="40%" r="70%">
+            <stop offset="0%" stop-color="#1b2a3d"/>
+            <stop offset="100%" stop-color="#0c141d"/>
+          </radialGradient>
+        </defs>
+
+        {% for node in map_nodes %}
+        <line x1="450" y1="270" x2="{{ node.x }}" y2="{{ node.y }}"
+              stroke="#243244" stroke-width="1" stroke-dasharray="3 6" opacity="0.9"/>
+        {% endfor %}
+
+        <circle cx="450" cy="270" r="58" fill="url(#centerFill)" stroke="#2c3d52" stroke-width="1"/>
+        <circle cx="450" cy="270" r="58" fill="none" stroke="rgba(255,209,102,0.28)" stroke-width="1" class="pulse"/>
+        <text x="450" y="263" text-anchor="middle" fill="#e8eef7" font-family="ui-monospace, monospace" font-size="11" letter-spacing="1">ERASURE</text>
+        <text x="450" y="279" text-anchor="middle" fill="#90a1b7" font-family="ui-monospace, monospace" font-size="9" letter-spacing="1">REQUEST</text>
+
+        {% for node in map_nodes %}
+        {% if node.worst == 'violation' %}
+          {% set node_color = '#ff5c7a' %}{% set node_filter = 'url(#glowRed)' %}
+        {% elif node.worst == 'declared_retention' %}
+          {% set node_color = '#f5b85a' %}{% set node_filter = 'url(#glowAmber)' %}
+        {% elif node.worst == 'unknown' %}
+          {% set node_color = '#7aa2ff' %}{% set node_filter = 'none' %}
+        {% else %}
+          {% set node_color = '#38d39f' %}{% set node_filter = 'none' %}
+        {% endif %}
+        <circle cx="{{ node.x }}" cy="{{ node.y }}" r="{{ 9 + node.dots }}"
+                fill="#0b1219" stroke="{{ node_color }}" stroke-width="2.5"
+                filter="{{ node_filter }}" {% if node.worst == 'violation' %}class="pulse"{% endif %}/>
+        <circle cx="{{ node.x }}" cy="{{ node.y }}" r="3" fill="{{ node_color }}"/>
+        <text x="{{ node.x + 16 if node.x >= 450 else node.x - 16 }}" y="{{ node.y - 2 }}"
+              text-anchor="{{ 'start' if node.x >= 450 else 'end' }}"
+              fill="#dbe5f2" font-family="ui-monospace, monospace" font-size="10.5">{{ node.key }}</text>
+        <text x="{{ node.x + 16 if node.x >= 450 else node.x - 16 }}" y="{{ node.y + 12 }}"
+              text-anchor="{{ 'start' if node.x >= 450 else 'end' }}"
+              fill="#6d8098" font-family="ui-monospace, monospace" font-size="8.5">{{ node.violation }}V · {{ node.declared_retention }}D · {{ node.unknown }}U{% if not node.reachable %} · unreachable{% endif %}</text>
+        {% endfor %}
+      </svg>
+    </div>
+    <div class="map-legend">
+      <span><i class="swatch violation"></i> violation</span>
+      <span><i class="swatch declared"></i> declared retention</span>
+      <span><i class="swatch unknown"></i> unknown scope</span>
+      <span><i class="swatch clear"></i> clear</span>
+      <span>V/D/U = verdict counts after erasure</span>
+    </div>
+  </section>
+
+  <div class="grid-2" style="margin-top:16px">
+    <section class="card" style="margin-top:0">
+      <div class="card-head">
+        <h2>Verdicts</h2>
+        <p>One row per canary residual and its deterministic classification. Open the context line to see the redacted evidence snippet.</p>
+      </div>
+      <div class="filters">
+        <button class="filter active" data-filter="all">All {{ verdicts|length }}</button>
+        <button class="filter" data-filter="violation">Violations {{ verdict_counts.violation }}</button>
+        <button class="filter" data-filter="declared_retention">Declared {{ verdict_counts.declared_retention }}</button>
+        <button class="filter" data-filter="unknown">Unknown {{ verdict_counts.unknown }}</button>
+      </div>
+      {% for row in verdicts %}
+      <article class="finding {{ row.verdict_class }}" data-verdict="{{ row.verdict_class }}">
+        <div class="finding-head">
+          <span class="badge {{ row.verdict_class }}">{{ row.verdict_class.replace('_', ' ') }}</span>
+          <span class="sink">{{ row.sink_key }}</span>
+          <span class="loc">{{ row.location }}</span>
+        </div>
+        <div class="body">
+          <p class="why">{{ row.rationale }}</p>
+          <div class="evidence">
+            <span class="chip">{{ row.canary_field }}</span>
+            <span class="chip">{{ row.canary_display }}</span>
+            <span class="chip">{{ row.matched_encoding }}</span>
+            <span class="chip">rule {{ row.rule_id }}</span>
+          </div>
+          {% if row.redacted_context %}
+          <code class="context">{{ row.redacted_context }}</code>
+          {% endif %}
+        </div>
+      </article>
+      {% endfor %}
+      {% if not verdicts %}
+      <div class="empty">No residual canaries were found after erasure. The map is clean for every reachable sink.</div>
+      {% endif %}
+    </section>
+
+    <aside>
+      <section class="card side-card">
+        <h2>Retention nuance</h2>
+        {% if verdict_counts.declared_retention %}
+        <p style="color:var(--muted);font-size:0.82rem;margin-top:8px">
+          {{ verdict_counts.declared_retention }} residual hit(s) fall under a declared retention basis.
+          They are not counted as violations, and they are not silently passed either.
+        </p>
+        {% else %}
+        <p style="color:var(--muted);font-size:0.82rem;margin-top:8px">No declared-retention residuals matched this run.</p>
+        {% endif %}
+        <div class="kv" style="margin-top:12px"><span class="k">Policy pack</span><span class="v">{{ bundle.policy.pack_id if bundle.policy else '—' }}</span></div>
+        <div class="kv"><span class="k">Pack sha256</span><span class="v">{{ bundle.policy.pack_sha256[:16] ~ '…' if bundle.policy else '—' }}</span></div>
+        <div class="kv"><span class="k">Manifest</span><span class="v">{{ bundle.policy.manifest.declarations|length if bundle.policy and bundle.policy.manifest else 0 }} declaration(s)</span></div>
+      </section>
+
+      <section class="card side-card">
+        <h2>Flows exercised</h2>
+        {% if flows %}
+        {% for step in flows.steps %}
+        <div class="flow-step">
+          <span class="state {{ '' if step.ok else 'bad' }}"></span>
+          <b>{{ step.name }}</b>
+          <span class="ms">{{ step.status if step.status is not none else 'ERR' }} · {{ step.duration_ms }} ms</span>
+        </div>
+        {% endfor %}
+        {% else %}
+        <div class="empty">No flow artifact in this run.</div>
+        {% endif %}
+      </section>
+
+      <section class="card side-card">
+        <h2>Canaries planted</h2>
+        {% for canary in canaries %}
+        <div class="kv">
+          <span class="k">{{ canary.field_type }}</span>
+          <span class="v" title="{{ canary.value }}">{{ canary.value }}</span>
+        </div>
+        {% endfor %}
+        <p style="color:var(--faint);font-size:0.7rem;margin-top:10px">Synthetic only. Emails end in .invalid; the sandbox blocks outbound traffic.</p>
+      </section>
+    </aside>
+  </div>
+
+  {% if patches %}
+  <section class="card">
+    <div class="card-head">
+      <h2>Proposed fix, accepted only after proof</h2>
+      <p>A patch is offered only when the canary re-run improves and the application's own tests still pass.</p>
+    </div>
+    {% set patch = patches[-1] %}
+    <div class="patch-grid">
+      <div class="patch-stat">
+        <div class="num" style="color:{{ 'var(--clear)' if patch.accepted else 'var(--violation)' }}">{{ 'ACCEPTED' if patch.accepted else 'REJECTED' }}</div>
+        <div class="label">verification verdict</div>
+      </div>
+      <div class="patch-stat">
+        <div class="num">{{ patch.violations_before }} → {{ patch.violations_after }}</div>
+        <div class="label">violations before → after</div>
+      </div>
+      <div class="patch-stat">
+        <div class="num">{{ patch.test_status }}</div>
+        <div class="label">application test suite</div>
+      </div>
+    </div>
+    <p style="color:var(--muted);font-size:0.84rem">{{ patch.rationale }}</p>
+    <div class="kv" style="margin-top:10px"><span class="k">branch</span><span class="v">{{ patch.branch }}</span></div>
+    <div class="kv"><span class="k">author</span><span class="v">{{ patch.author }}</span></div>
+    {% if diff_excerpt %}
+    <details class="diff">
+      <summary>View patch excerpt</summary>
+      <pre>{{ diff_excerpt }}</pre>
+    </details>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  <section class="card">
+    <div class="card-head">
+      <h2>Codex roles in this run</h2>
+      <p>Codex proposes; deterministic code disposes. Every cached or live call is recorded.</p>
+    </div>
+    {% if codex_calls %}
+    {% for call in codex_calls %}
+    <div class="role">
+      <span class="name">{{ call.role }}</span>
+      <span class="meta">{{ call.schema_name }} · {{ 'cached' if call.cached else 'live' }} · {{ call.status }}</span>
+    </div>
+    {% endfor %}
+    {% else %}
+    <div class="empty">No Codex calls were needed for this run. The verdicts above are deterministic canary evidence.</div>
+    {% endif %}
+  </section>
+
+  <section class="card honest">
+    <div class="card-head">
+      <h2>What this proves — and what it does not</h2>
+      <p>An honest verifier is more useful than a confident one.</p>
+    </div>
+    <ul>
+      {% for limitation in limitations %}
+      <li>{{ limitation }}</li>
+      {% endfor %}
+    </ul>
+    <p class="disclaimer">{{ disclaimer }}</p>
+  </section>
+</main>
+
+<footer>
+  <span>ErasureProof · {{ bundle.tool.version }} · evidence {{ bundle.run.id }}</span>
+  <span>{{ bundle.schema }} · generated {{ generated_at }}</span>
+</footer>
+
+<script>
+  const filters = document.querySelectorAll('[data-filter]');
+  filters.forEach((button) => {
+    button.addEventListener('click', () => {
+      const target = button.dataset.filter;
+      document.querySelectorAll('.finding').forEach((finding) => {
+        finding.style.display = target === 'all' || finding.dataset.verdict === target ? '' : 'none';
+      });
+      filters.forEach((other) => other.classList.toggle('active', other === button));
+    });
+  });
+</script>
+</body>
+</html>

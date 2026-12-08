@@ -1,0 +1,58 @@
+# ErasureProof policy pack: DPDP Rules 2025 (planning pack)
+#
+# This pack is a classification aid, not legal advice and not a compliance
+# certificate. It separates (a) residuals that have no declared basis,
+# (b) residuals covered by a declared retention duty, and (c) scopes the
+# harness cannot observe. Re-read the final gazette text before relying on
+# any date or rule number in a pitch.
+id: dpdp-2025.1
+name: India DPDP Rules 2025 (planning pack)
+version: "2025.1"
+updated: "2026-12-08"
+disclaimer: >-
+  Classification aid only. Not legal advice, not a compliance certificate.
+  Rule numbers and commencement dates must be re-checked against the final
+  gazette text before use in any filing or pitch.
+erase_rule: DPDP-R8-ERASE
+erase_citation: "DPDP Rules 2025, Rule 8 (erasure on withdrawal or purpose completion)"
+
+retention_rules:
+  - id: DPDP-R8-3-SECURITY-LOGS
+    title: Security and traffic logs may be retained for at least one year
+    citation: "DPDP Rules 2025, Rule 8(3)"
+    sink: logs
+    location: "security.log*"
+    fields:
+      - free_text
+    basis: security-log retention
+    max_days: 365
+    notes: >-
+      Lawful only for security/traffic logs. Debug logs that echo phone
+      numbers or email addresses are not covered.
+
+  - id: EP-THIRD-SCHEDULE-INACTIVITY
+    title: Inactivity erasure after three years for large platforms
+    citation: "DPDP Rules 2025, Rule 8 with the Third Schedule"
+    sink: "*"
+    location: "inactivity/*"
+    fields: null
+    basis: third-schedule inactivity erasure
+    max_days: 1095
+    notes: >-
+      Applies to large e-commerce and social platforms (2 crore+ users) and
+      gaming intermediaries (50 lakh+). The time-travel phase exercises this
+      job; a residual after the job is still a violation.
+
+unknown_scopes:
+  - id: EP-BACKUPS
+    sink: backups
+    location: "*"
+    reason: >-
+      Backups are outside the sandbox's reach in this MVP. A canary in a
+      backup is neither proof of lawful retention nor proof of erasure.
+  - id: EP-THIRD-PARTY-SAAS
+    sink: "*"
+    location: "third-party/*"
+    reason: >-
+      Third-party systems without a sink adapter are unreachable. Intercepted
+      egress is swept; the vendor's internal storage is not.
