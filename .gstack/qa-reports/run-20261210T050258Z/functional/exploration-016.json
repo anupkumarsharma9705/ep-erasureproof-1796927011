@@ -1,0 +1,25 @@
+{
+  "observationCapture": "015",
+  "observationArgv": [
+    "powershell",
+    "-NoProfile",
+    "-ExecutionPolicy",
+    "Bypass",
+    "-File",
+    "C:\\Users\\akash\\AppData\\Local\\Temp\\opencode\\qa-probes\\probe_required.ps1"
+  ],
+  "observed": "run failed: FlowError: flow step 'signup' failed: [WinError 10061] No \r\nconnection could be made because the target machine actively refused it\r\nexit=1\r\n\r\nFullName                                                                                 \r\n--------                                                                                 \r\nC:\\Users\\akash\\AppData\\Local\\Temp\\opencode\\qa-required\\out\\runs                          \r\nC:\\Users\\akash\\AppData\\Local\\Temp\\opencode\\qa-required\\out\\ep.db                         \r\nC:\\Users\\akash\\AppData\\Local\\Temp\\opencode\\qa-required\\out\\runs\\run_37c4d42773a3         \r\nC:\\Users\\akash\\AppData\\Local\\Temp\\opencode\\qa-required\\out\\runs\\run_37c4d42773a3\\map.json\r\n\r\n\r\n",
+  "hypothesis": "The recorded fix is accepted only after a fresh re-run proves violations drop to zero while declared and unknown remain honestly reported.",
+  "nextCapture": "016",
+  "nextArgv": [
+    "python",
+    "-m",
+    "erasureproof.cli",
+    "demo",
+    "--workspace",
+    "C:\\Users\\akash\\AppData\\Local\\Temp\\opencode\\qa-ep-fix",
+    "--fresh",
+    "--fix",
+    "--quiet"
+  ]
+}

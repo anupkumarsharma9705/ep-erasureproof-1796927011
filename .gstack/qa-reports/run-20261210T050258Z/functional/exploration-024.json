@@ -1,0 +1,14 @@
+{
+  "observationCapture": "023",
+  "observationArgv": [
+    "python",
+    "C:\\Users\\akash\\AppData\\Local\\Temp\\opencode\\qa-probes\\probe_redaction.py"
+  ],
+  "observed": "hits: 2\r\nwarnings: []\r\nemail: own_value_masked=True other_canary_present=True context_chars=29\r\nphone: own_value_masked=True other_canary_present=False context_chars=42\r\n",
+  "hypothesis": "The shipped demo evidence should not contain a full second canary in a context the report calls redacted.",
+  "nextCapture": "024",
+  "nextArgv": [
+    "python",
+    "C:\\Users\\akash\\AppData\\Local\\Temp\\opencode\\qa-probes\\probe_demo_redaction.py"
+  ]
+}

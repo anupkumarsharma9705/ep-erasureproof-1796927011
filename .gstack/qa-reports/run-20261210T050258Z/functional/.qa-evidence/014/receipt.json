@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "id": "014",
+  "cwd": "D:\\ANUP\\WASTE\\hackathons\\build_with_codex\\erasureproof",
+  "argv": [
+    "powershell",
+    "-NoProfile",
+    "-Command",
+    "='utf-8'; python C:\\Users\\akash\\AppData\\Local\\Temp\\opencode\\qa-probes\\probe_artifacts.py"
+  ],
+  "deadline": "D:\\ANUP\\WASTE\\hackathons\\build_with_codex\\erasureproof\\.gstack\\qa-reports\\run-20261210T050258Z\\functional\\.qa-evidence\\014\\deadline.json",
+  "timing": [
+    {
+      "guard": "qa-deadline",
+      "event": "started",
+      "version": 1,
+      "startedAt": "2026-12-10T05:15:34.186Z",
+      "deadlineAt": "2026-12-10T05:17:34.186Z",
+      "budgetMs": 120000,
+      "observedAt": "2026-12-10T05:15:34.265Z",
+      "remainingMs": 119921,
+      "expired": false
+    },
+    {
+      "guard": "qa-deadline",
+      "event": "finished",
+      "observedAt": "2026-12-10T05:15:34.625Z",
+      "deadlineAt": "2026-12-10T05:17:34.186Z",
+      "timedOut": false,
+      "exitCode": 0
+    }
+  ],
+  "startedAt": "2026-12-10T05:15:34.210Z",
+  "completedAt": "2026-12-10T05:15:34.653Z",
+  "exitCode": 0,
+  "signal": null,
+  "status": "complete",
+  "observation": {
+    "sha256": "43fb0c530e8027b004a91dff5297a9ff346d7efac934d02e976a50f130532769",
+    "bytes": 1011
+  },
+  "publicOutput": true,
+  "stdout": {
+    "sha256": "aca44c2e19d6709be36dfe740efb5447aad04f4c4993b4f090a4697a82ade020",
+    "bytes": 954
+  },
+  "stderr": {
+    "sha256": "1e686ad42360a9a9d3ef0d249438cb124e47f60d8365680ba51418ca079189d5",
+    "bytes": 481
+  }
+}

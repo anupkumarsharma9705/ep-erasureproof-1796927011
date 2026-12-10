@@ -1,0 +1,4 @@
+hits: 2
+warnings: []
+email: own_value_masked=True other_canary_present=True context_chars=29
+phone: own_value_masked=True other_canary_present=False context_chars=42

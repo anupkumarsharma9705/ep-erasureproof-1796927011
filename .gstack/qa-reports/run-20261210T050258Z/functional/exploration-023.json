@@ -1,0 +1,18 @@
+{
+  "observationCapture": "022",
+  "observationArgv": [
+    "powershell",
+    "-NoProfile",
+    "-ExecutionPolicy",
+    "Bypass",
+    "-File",
+    "C:\\Users\\akash\\AppData\\Local\\Temp\\opencode\\qa-probes\\probe_init_clean.ps1"
+  ],
+  "observed": "wrote erasureproof.yaml and erasureproof.retention.yaml\r\nEdit the sinks and flows, then run ep run.\r\ninit_exit=0\r\n\r\nName                        Length\r\n----                        ------\r\nerasureproof.retention.yaml     48\r\nerasureproof.yaml             2295\r\n\r\n\r\nmap_exit=0\r\n{\r\n  \"app\": \"qa-init-app\",\r\n  \"base_url\": \"http://127.0.0.1:8099\",\r\n  \"sinks\": [\r\n    {\r\n      \"id\": \"app-db\",\r\n      \"kind\": \"sqlite\",\r\n      \"options\": {\r\nmap_bytes=2270\r\nreinit_exit=2\r\n┌─ Error ─────────────────────────────────────────────────────────────────────┐\r\n│ Invalid value: erasureproof.yaml already exists; pass --force to overwrite. │\r\n└─────────────────────────────────────────────────────────────────────────────┘\r\n",
+  "hypothesis": "Each hit context should mask every canary on the same line, not only the matched one.",
+  "nextCapture": "023",
+  "nextArgv": [
+    "python",
+    "C:\\Users\\akash\\AppData\\Local\\Temp\\opencode\\qa-probes\\probe_redaction.py"
+  ]
+}

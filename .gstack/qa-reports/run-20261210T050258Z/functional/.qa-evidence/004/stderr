@@ -1,0 +1,11 @@
+  → run run_bb72c7ec50f9 created
+  → seeded email=canary.998e29d2@canary.invalid, name=Canariana 0E9E Testperson 7F85, phone=9999914821, address=b7de40 Canary Lane, Testville, TS 000b7d
+  → exercising the app with a synthetic principal
+    signup: FAILED (2080 ms)
+  → sweeping 1 sinks (pre_erasure)
+    cache: 0 hit(s)
+  → filing the erasure request
+    erase: ok (2056 ms)
+  → sweeping 1 sinks (post_erasure)
+    cache: 0 hit(s)
+  → judged 0 residual hit(s): 0 violation(s), 0 declared, 0 unknown

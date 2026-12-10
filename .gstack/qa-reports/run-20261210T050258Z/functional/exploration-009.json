@@ -1,0 +1,38 @@
+{
+  "observationCapture": "008",
+  "observationArgv": [
+    "python",
+    "C:\\Users\\akash\\AppData\\Local\\Temp\\opencode\\qa-probes\\probe_secrets.py"
+  ],
+  "observed": "cli exit: 0\r\nRun run_ade3d9a6c380                              \r\n violations                    0                                               \r\n declared retention            0                                               \r\n unknown scope                 1                                               \r\n sinks with post-erasure hits  0                                               \r\n report                        C:\\Users\\akash\\AppData\\Local\\Temp\\tmpi2f170qc\\… \r\n evidence                      C:\\Users\\akash\\AppData\\Local\\Temp\\tmpi2f170qc\\… \r\n sarif                         C:\\Users\\akash\\AppData\\Local\\Temp\\tmpi2f170qc\\…\r\nstderr: → run run_ade3d9a6c380 created\r\n  → seeded email=canary.818ba31a@canary.invalid, name=Canariana 123E Testperson CD2F, phone=9999968737, address=af360e Canary Lane, Testville, TS 000af3\r\n  → exercising the app with a synthetic principal\r\n    signup: ok (7 ms)\r\n  → sweeping 2 sinks (pre_erasure)\r\n    app-db: 0 hit(s)\r\n    cache: 0 hit(s)\r\n    coverage gaps recorded for app-db\r\n  → filing the erasure request\r\n    erase: ok (21 ms)\r\n  → sweeping 2 sinks (post_erasure)\r\n    app-db: 0 hit(s)\r\n    cache: 0 hit(s)\r\n    coverage gaps recorded for app-db\r\n  → judged 1 residual hit(s): 0 violation(s), 0 declared, 1 unknown\r\nrun dirs: ['run_ade3d9a6c380']\r\nsummary: {'total': 1, 'violations': 0, 'declared_retention': 0, 'unknown': 1, 'sinks_with_hits': 0}\r\nstatus in evidence: running\r\nsink option keys: [['dsn'], ['root']]\r\nsnapshot contains password value: True\r\nevidence.json: contains password=True contains dsn user=True\r\nreport.html: contains password=False contains dsn user=False\r\nresults.sarif: contains password=False contains dsn user=False\r\nsweep warnings: [('post_erasure', ['app-db: psycopg is not installed; install with `pip install erasureproof[postgres]`']), ('pre_erasure', ['app-db: psycopg is not installed; install with `pip install erasureproof[postgres]`'])]\r\n",
+  "hypothesis": "ep init writes a usable config/manifest, ep map reads it, and re-init without --force is rejected.",
+  "nextCapture": "009",
+  "nextArgv": [
+    "powershell",
+    "-NoProfile",
+    "-Command",
+    "='C:\\Users\\akash\\AppData\\Local\\Temp\\opencode\\qa-init2'; if (Test-Path ) { Remove-Item -Recurse -Force  }; New-Item -ItemType Directory -Path  | Out-Null; Set-Location ; ='D:\\ANUP\\WASTE\\hackathons\\build_with_codex\\erasureproof\\src'; python -m erasureproof.cli init --app-name qa-init-app --base-url http://127.0.0.1:8099 --data-dir ./data 2>&1; Write-Output \" init_exit=\\;",
+    "python",
+    "-m",
+    "erasureproof.cli",
+    "map",
+    "2>&1",
+    "|",
+    "Select-Object",
+    "-First",
+    "8;",
+    "Write-Output",
+    "\\map_exit=\\;",
+    "python",
+    "-m",
+    "erasureproof.cli",
+    "init",
+    "2>&1",
+    "|",
+    "Select-Object",
+    "-Last",
+    "3;",
+    "Write-Output",
+    "\\reinit_exit=\""
+  ]
+}

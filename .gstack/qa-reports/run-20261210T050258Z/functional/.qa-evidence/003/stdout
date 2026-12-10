@@ -1,0 +1,12 @@
+                             Run run_e345aba22820                              
+ violations                    14                                              
+ declared retention            4                                               
+ unknown scope                 7                                               
+ sinks with post-erasure hits  7                                               
+ report                        C:\Users\akash\AppData\Local\Temp\opencode\qa-… 
+ evidence                      C:\Users\akash\AppData\Local\Temp\opencode\qa-… 
+ sarif                         C:\Users\akash\AppData\Local\Temp\opencode\qa-… 
+
+Open 
+C:\Users\akash\AppData\Local\Temp\opencode\qa-ep-demo\erasureproof-out\latest-r
+eport.html to review the evidence pack.

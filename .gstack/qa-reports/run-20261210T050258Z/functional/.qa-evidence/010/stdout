@@ -1,0 +1,20 @@
+wrote erasureproof.yaml and erasureproof.retention.yaml
+Edit the sinks and flows, then run ep run.
+init_exit=0
+
+Name                        Length
+----                        ------
+erasureproof.retention.yaml     48
+erasureproof.yaml             2295
+
+
+{
+  "app": "qa-init-app",
+  "base_url": "http://127.0.0.1:8099",
+  "sinks": [
+    {
+      "id": "app-db",
+      "kind": "sqlite",
+      "options": {
+map_exit=-1
+reinit_exit=2

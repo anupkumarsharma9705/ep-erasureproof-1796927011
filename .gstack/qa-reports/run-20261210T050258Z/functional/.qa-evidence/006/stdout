@@ -1,0 +1,14 @@
+CASE sqlite_without_rowid
+  db=a hits=[('people#0.email', 'plain')]
+  warnings=[]
+  db=b hits=[('people#1.email', 'plain')]
+  warnings=[]
+  same logical row location stable? False (['people#0.email'] vs ['people#1.email'])
+CASE files_ignored_dir
+  canary file exists: True
+  hits=[]
+  warnings=[]
+CASE files_symlink
+  symlink created: True
+  hits=[]
+  warnings=[]

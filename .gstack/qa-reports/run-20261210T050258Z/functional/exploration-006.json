@@ -1,0 +1,14 @@
+{
+  "observationCapture": "005",
+  "observationArgv": [
+    "python",
+    "C:\\Users\\akash\\AppData\\Local\\Temp\\opencode\\qa-probes\\probe_opensearch.py"
+  ],
+  "observed": "CASE exact_max_docs: docs=2 hits=2 warned=True warnings=['opensearch document limit 2 reached'] expected_warning=False\r\n  verdict: DISHONEST\r\nCASE beyond_max_docs: docs=3 hits=2 warned=True warnings=['opensearch document limit 2 reached'] expected_warning=True\r\n  verdict: HONEST\r\nCASE hit_limit: docs=3 hits=1 warned=False warnings=[] expected_warning=True\r\n  verdict: DISHONEST\r\n",
+  "hypothesis": "SQLite locations should stay stable for WITHOUT ROWID tables, and the files sweeper should not silently skip configured roots.",
+  "nextCapture": "006",
+  "nextArgv": [
+    "python",
+    "C:\\Users\\akash\\AppData\\Local\\Temp\\opencode\\qa-probes\\probe_sqlite_files.py"
+  ]
+}

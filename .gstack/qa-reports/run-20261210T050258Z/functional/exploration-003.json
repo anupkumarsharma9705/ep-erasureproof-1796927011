@@ -1,0 +1,23 @@
+{
+  "observationCapture": "002",
+  "observationArgv": [
+    "python",
+    "-m",
+    "pytest",
+    "-q",
+    "--tb=short"
+  ],
+  "observed": "...............................                                          [100%]\r\n",
+  "hypothesis": "The offline demo should reproduce the documented 14 violations, 4 declared and 7 unknown on a fresh workspace.",
+  "nextCapture": "003",
+  "nextArgv": [
+    "python",
+    "-m",
+    "erasureproof.cli",
+    "demo",
+    "--workspace",
+    "C:\\Users\\akash\\AppData\\Local\\Temp\\opencode\\qa-ep-demo",
+    "--fresh",
+    "--quiet"
+  ]
+}

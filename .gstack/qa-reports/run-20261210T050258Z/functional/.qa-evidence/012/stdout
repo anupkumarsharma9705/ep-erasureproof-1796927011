@@ -1,0 +1,38 @@
+--- runs ---
+                                     Runs                                      
+┌──────────┬───────────┬──────────┬───────────┬──────────┬──────────┬─────────┐
+│ run      │ app       │ status   │ started   │ violati… │ declared │ unknown │
+├──────────┼───────────┼──────────┼───────────┼──────────┼──────────┼─────────┤
+│ run_e34… │ canary-k… │ complet… │ 2026-12-… │       14 │        4 │       7 │
+└──────────┴───────────┴──────────┴───────────┴──────────┴──────────┴─────────┘
+exit=0
+--- report with unknown run ---
+run not found: run_does_not_exist
+exit=2
+--- show with unknown run ---
+run not found: run_does_not_exist
+exit=2
+--- show known run ---
+canary-kitchen · run_e345aba22820 · completed · parent=—
+violations=14 declared=4 unknown=7 sinks_with_hits=7
+  sweep pre_erasure: completed warnings=0 errors=0
+  sweep post_erasure: completed warnings=0 errors=0
+  artifact map: 
+C:\Users\akash\AppData\Local\Temp\opencode\qa-ep-demo\erasureproof-out\runs\run
+_e345aba22820\map.json (fe233e321de5…)
+  artifact flows: 
+C:\Users\akash\AppData\Local\Temp\opencode\qa-ep-demo\erasureproof-out\runs\run
+_e345aba22820\flows.json (e6d7cebd72c9…)
+  artifact evidence: 
+C:\Users\akash\AppData\Local\Temp\opencode\qa-ep-demo\erasureproof-out\runs\run
+_e345aba22820\evidence.json (23ddf1d57050…)
+  artifact sarif: 
+C:\Users\akash\AppData\Local\Temp\opencode\qa-ep-demo\erasureproof-out\runs\run
+_e345aba22820\results.sarif (9c2caa756639…)
+  artifact html: 
+C:\Users\akash\AppData\Local\Temp\opencode\qa-ep-demo\erasureproof-out\runs\run
+_e345aba22820\report.html (2e140da03a2f…)
+  artifact html_latest: 
+C:\Users\akash\AppData\Local\Temp\opencode\qa-ep-demo\erasureproof-out\latest-r
+eport.html (2e140da03a2f…)
+exit=0

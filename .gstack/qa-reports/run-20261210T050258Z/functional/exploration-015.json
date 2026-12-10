@@ -1,0 +1,20 @@
+{
+  "observationCapture": "014",
+  "observationArgv": [
+    "powershell",
+    "-NoProfile",
+    "-Command",
+    "='utf-8'; python C:\\Users\\akash\\AppData\\Local\\Temp\\opencode\\qa-probes\\probe_artifacts.py"
+  ],
+  "observed": "evidence schema: erasureproof.evidence/v1\r\nsummary: {'total': 25, 'violations': 14, 'declared_retention': 4, 'unknown': 7, 'sinks_with_hits': 7}\r\ncounts: 2 sweeps 48 hits 25 verdicts\r\nverdict classes: {'declared_retention': 4, 'unknown': 7, 'violation': 14}\r\nverdicts without evidence_ids: 0\r\nhit ids referenced: 28\r\nhits total: 48\r\nartifact hash failures: []\r\nartifact kinds: ['flows', 'map']\r\nsarif version: 2.1.0\r\nsarif results: 25\r\nsarif rules: 4\r\nsarif levels: ['error', 'note', 'warning']\r\nsarif unique rule ids: ['DPDP-R8-ERASE', 'EP-BACKUPS', 'invoice-object-store', 'invoice-orders-db']\r\nsarif results without locations: 0\r\nsarif fingerprints unique: 25\r\nraw canary values in hit contexts: 0\r\nhtml size: 51018\r\nhtml contains summary counts: True\r\nhtml violation rows (data-row/class guesses):\r\n  violation-row 0\r\n  verdict-row 0\r\n  filter 30\r\n  row violation 0\r\nhtml title ok: True\r\nhtml has script tags: 1\r\nhtml references external http(s): 0\r\n",
+  "hypothesis": "A required flow failure stops the run with exit 1, isolating the false-pass to optional flows.",
+  "nextCapture": "015",
+  "nextArgv": [
+    "powershell",
+    "-NoProfile",
+    "-ExecutionPolicy",
+    "Bypass",
+    "-File",
+    "C:\\Users\\akash\\AppData\\Local\\Temp\\opencode\\qa-probes\\probe_required.ps1"
+  ]
+}

@@ -1,0 +1,33 @@
+cli exit: 0
+Run run_ade3d9a6c380                              
+ violations                    0                                               
+ declared retention            0                                               
+ unknown scope                 1                                               
+ sinks with post-erasure hits  0                                               
+ report                        C:\Users\akash\AppData\Local\Temp\tmpi2f170qc\… 
+ evidence                      C:\Users\akash\AppData\Local\Temp\tmpi2f170qc\… 
+ sarif                         C:\Users\akash\AppData\Local\Temp\tmpi2f170qc\…
+stderr: → run run_ade3d9a6c380 created
+  → seeded email=canary.818ba31a@canary.invalid, name=Canariana 123E Testperson CD2F, phone=9999968737, address=af360e Canary Lane, Testville, TS 000af3
+  → exercising the app with a synthetic principal
+    signup: ok (7 ms)
+  → sweeping 2 sinks (pre_erasure)
+    app-db: 0 hit(s)
+    cache: 0 hit(s)
+    coverage gaps recorded for app-db
+  → filing the erasure request
+    erase: ok (21 ms)
+  → sweeping 2 sinks (post_erasure)
+    app-db: 0 hit(s)
+    cache: 0 hit(s)
+    coverage gaps recorded for app-db
+  → judged 1 residual hit(s): 0 violation(s), 0 declared, 1 unknown
+run dirs: ['run_ade3d9a6c380']
+summary: {'total': 1, 'violations': 0, 'declared_retention': 0, 'unknown': 1, 'sinks_with_hits': 0}
+status in evidence: running
+sink option keys: [['dsn'], ['root']]
+snapshot contains password value: True
+evidence.json: contains password=True contains dsn user=True
+report.html: contains password=False contains dsn user=False
+results.sarif: contains password=False contains dsn user=False
+sweep warnings: [('post_erasure', ['app-db: psycopg is not installed; install with `pip install erasureproof[postgres]`']), ('pre_erasure', ['app-db: psycopg is not installed; install with `pip install erasureproof[postgres]`'])]

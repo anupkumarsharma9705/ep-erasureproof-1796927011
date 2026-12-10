@@ -1,0 +1,16 @@
+--- runs with missing config ---
+Config not found: 
+C:\Users\akash\AppData\Local\Temp\opencode\does-not-exist.yaml
+exit=2
+--- report with unknown run ---
+Config not found: 
+C:\Users\akash\AppData\Local\Temp\opencode\qa-ep-demo\erasureproof.yaml
+exit=2
+--- show with unknown run ---
+Config not found: 
+C:\Users\akash\AppData\Local\Temp\opencode\qa-ep-demo\erasureproof.yaml
+exit=2
+--- run with missing config ---
+Config not found: 
+C:\Users\akash\AppData\Local\Temp\opencode\does-not-exist.yaml
+exit=2

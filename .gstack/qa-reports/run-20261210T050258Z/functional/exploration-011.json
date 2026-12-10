@@ -1,0 +1,22 @@
+{
+  "observationCapture": "010",
+  "observationArgv": [
+    "powershell",
+    "-NoProfile",
+    "-ExecutionPolicy",
+    "Bypass",
+    "-File",
+    "C:\\Users\\akash\\AppData\\Local\\Temp\\opencode\\qa-probes\\probe_init.ps1"
+  ],
+  "observed": "wrote erasureproof.yaml and erasureproof.retention.yaml\r\nEdit the sinks and flows, then run ep run.\r\ninit_exit=0\r\n\r\nName                        Length\r\n----                        ------\r\nerasureproof.retention.yaml     48\r\nerasureproof.yaml             2295\r\n\r\n\r\n{\r\n  \"app\": \"qa-init-app\",\r\n  \"base_url\": \"http://127.0.0.1:8099\",\r\n  \"sinks\": [\r\n    {\r\n      \"id\": \"app-db\",\r\n      \"kind\": \"sqlite\",\r\n      \"options\": {\r\nmap_exit=-1\r\nreinit_exit=2\r\n",
+  "hypothesis": "Missing config and unknown run ids fail cleanly with the documented exit code 2.",
+  "nextCapture": "011",
+  "nextArgv": [
+    "powershell",
+    "-NoProfile",
+    "-ExecutionPolicy",
+    "Bypass",
+    "-File",
+    "C:\\Users\\akash\\AppData\\Local\\Temp\\opencode\\qa-probes\\probe_errors.ps1"
+  ]
+}

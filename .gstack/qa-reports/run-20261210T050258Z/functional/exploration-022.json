@@ -1,0 +1,18 @@
+{
+  "observationCapture": "021",
+  "observationArgv": [
+    "python",
+    "C:\\Users\\akash\\AppData\\Local\\Temp\\opencode\\qa-probes\\probe_secrets.py"
+  ],
+  "observed": "workspace: C:\\Users\\akash\\AppData\\Local\\Temp\\opencode\\qa-secrets\r\ncli exit: 0\r\nRun run_ef8cf7c8b90c                              \r\n violations                    0                                               \r\n declared retention            0                                               \r\n unknown scope                 1                                               \r\n sinks with post-erasure hits  0                                               \r\n report                        C:\\Users\\akash\\AppData\\Local\\Temp\\opencode\\qa-… \r\n evidence                      C:\\Users\\akash\\AppData\\Local\\Temp\\opencode\\qa-… \r\n sarif                         C:\\Users\\akash\\AppData\\Local\\Temp\\opencode\\qa-…\r\nstderr tail:  phone=9999932814, address=51ee04 Canary Lane, Testville, TS 00051e\r\n  → exercising the app with a synthetic principal\r\n    signup: ok (21 ms)\r\n  → sweeping 2 sinks (pre_erasure)\r\n    app-db: 0 hit(s)\r\n    cache: 0 hit(s)\r\n    coverage gaps recorded for app-db\r\n  → filing the erasure request\r\n    erase: ok (27 ms)\r\n  → sweeping 2 sinks (post_erasure)\r\n    app-db: 0 hit(s)\r\n    cache: 0 hit(s)\r\n    coverage gaps recorded for app-db\r\n  → judged 1 residual hit(s): 0 violation(s), 0 declared, 1 unknown\r\nrun dirs: ['run_ef8cf7c8b90c']\r\nsummary: {'total': 1, 'violations': 0, 'declared_retention': 0, 'unknown': 1, 'sinks_with_hits': 0}\r\nstatus in evidence: running\r\nsink option keys: [['dsn'], ['root']]\r\nsnapshot contains password value: True\r\nevidence.json: contains password=True contains dsn user=True\r\nreport.html: contains password=False contains dsn user=False\r\nresults.sarif: contains password=False contains dsn user=False\r\nsweep warnings: [('post_erasure', ['app-db: psycopg is not installed; install with `pip install erasureproof[postgres]`']), ('pre_erasure', ['app-db: psycopg is not installed; install with `pip install erasureproof[postgres]`'])]\r\n",
+  "hypothesis": "ep init and ep map exit codes are clean when output is not cut by a pipe.",
+  "nextCapture": "022",
+  "nextArgv": [
+    "powershell",
+    "-NoProfile",
+    "-ExecutionPolicy",
+    "Bypass",
+    "-File",
+    "C:\\Users\\akash\\AppData\\Local\\Temp\\opencode\\qa-probes\\probe_init_clean.ps1"
+  ]
+}
