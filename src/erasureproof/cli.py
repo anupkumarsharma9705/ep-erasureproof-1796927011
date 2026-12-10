@@ -32,7 +32,7 @@ from .pipeline import Console, Pipeline
 from .report import generate_reports
 from .sandbox import CaptureServer
 from .store import Store
-from .util import json_dumps
+from .util import json_dumps, redact_config
 
 app = typer.Typer(
     name="ep",
@@ -380,7 +380,7 @@ def map(
         "app": loaded.config.app.name,
         "base_url": loaded.config.app.base_url,
         "sinks": [
-            {"id": sink.id, "kind": sink.kind.value, "options": sink.options}
+            {"id": sink.id, "kind": sink.kind.value, "options": redact_config(sink.options)}
             for sink in loaded.config.sinks
         ],
         "flows": loaded.config.flows.order,

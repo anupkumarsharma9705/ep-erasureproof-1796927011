@@ -105,6 +105,77 @@ def redact_context(text: str, needles: Iterable[str], *, window: int = 36) -> st
     return snippet
 
 
+REDACTED_VALUE = "***REDACTED***"
+
+# Whole-value secrets: these keys never belong in an evidence pack or map.
+_SECRET_KEYS = frozenset(
+    {
+        "password",
+        "passwd",
+        "pwd",
+        "secret",
+        "client_secret",
+        "token",
+        "access_token",
+        "refresh_token",
+        "api_key",
+        "apikey",
+        "access_key",
+        "secret_key",
+        "private_key",
+        "authorization",
+        "proxy-authorization",
+        "cookie",
+        "cookies",
+        "set-cookie",
+        "auth",
+    }
+)
+
+# URL/DSN-like values: keep the target, mask embedded credentials.
+_CREDENTIAL_URL_KEYS = frozenset({"dsn", "url", "uri", "database_url", "connection_string"})
+_URL_USERINFO_PASSWORD = re.compile(
+    r"(?P<scheme>[a-zA-Z][a-zA-Z0-9+.-]*://)(?P<user>[^:/@\s]+):(?P<password>[^@\s]*)@"
+)
+_URL_QUERY_SECRET = re.compile(
+    r"(?i)([?&](?:password|passwd|pwd|secret|token|api_key|apikey|access_key)=)([^&\s]+)"
+)
+_DSN_KEY_VALUE_SECRET = re.compile(r"(?i)\b(password|passwd|pwd|secret|token)\s*=\s*([^\s;]+)")
+
+
+def _redact_credential_url(value: str) -> str:
+    value = _URL_USERINFO_PASSWORD.sub(
+        lambda match: f"{match.group('scheme')}{match.group('user')}:***@", value
+    )
+    value = _URL_QUERY_SECRET.sub(lambda match: f"{match.group(1)}***", value)
+    return _DSN_KEY_VALUE_SECRET.sub(lambda match: f"{match.group(1)}=***", value)
+
+
+def redact_config(value: Any, *, key: str | None = None) -> Any:
+    """Copy a config value with credential-like fields masked.
+
+    Used before persisting run/sink config and before rendering shareable
+    artifacts (evidence, map). Sink execution still uses the in-memory config,
+    so masking never stops a sweep from connecting.
+    """
+    lowered = (key or "").lower()
+    if value is not None and lowered in _SECRET_KEYS:
+        return REDACTED_VALUE
+    if isinstance(value, dict):
+        return {
+            item_key: redact_config(item, key=str(item_key))
+            for item_key, item in value.items()
+        }
+    if isinstance(value, list):
+        return [redact_config(item, key=key) for item in value]
+    if isinstance(value, str):
+        if lowered in _CREDENTIAL_URL_KEYS:
+            return _redact_credential_url(value)
+        if "://" in value and "@" in value:
+            return _redact_credential_url(value)
+    return value
+
+
 def glob_match(value: str, pattern: str) -> bool:
     """Match a reported sink location against a glob pattern.
 

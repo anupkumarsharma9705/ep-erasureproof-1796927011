@@ -358,33 +358,69 @@ class OpenSearchSweeper(BaseSweeper):
                 payload = response.json()
                 scroll_id = payload.get("_scroll_id")
                 scanned = 0
+                truncated_docs = False
+                truncated_hits = False
                 try:
                     while True:
-                        hits = payload.get("hits", {}).get("hits", [])
-                        if not hits:
+                        page = payload.get("hits", {}).get("hits", [])
+                        if not page:
                             break
-                        for doc in hits:
+                        stop = False
+                        for offset, doc in enumerate(page):
+                            if scanned >= max_docs:
+                                # A document exists beyond the scan budget, so
+                                # the unscanned region must become unknown.
+                                truncated_docs = True
+                                stop = True
+                                break
                             scanned += 1
                             doc_index = doc.get("_index", index)
                             doc_id = doc.get("_id", "?")
                             source = json.dumps(doc.get("_source", doc), ensure_ascii=False)
                             matches = self.index.search(source)
-                            if matches:
-                                for canary_id, match in best_match_per_canary(matches).items():
-                                    output.hits.append(
-                                        RawHit(
-                                            sink_key=self.sink_key,
-                                            location=f"{doc_index}#{doc_id}",
-                                            canary_id=canary_id,
-                                            matched_encoding=match.encoding,
-                                            redacted_context=truncate(match.context),
-                                        )
+                            if not matches:
+                                continue
+                            for canary_id, match in best_match_per_canary(matches).items():
+                                if len(output.hits) >= max_hits:
+                                    # This document still contains a canary the
+                                    # report cannot include: the hit cap hid it.
+                                    truncated_hits = True
+                                    break
+                                output.hits.append(
+                                    RawHit(
+                                        sink_key=self.sink_key,
+                                        location=f"{doc_index}#{doc_id}",
+                                        canary_id=canary_id,
+                                        matched_encoding=match.encoding,
+                                        redacted_context=truncate(match.context),
                                     )
-                                    if len(output.hits) >= max_hits:
-                                        break
-                            if len(output.hits) >= max_hits or scanned >= max_docs:
+                                )
+                            if truncated_hits:
+                                stop = True
                                 break
-                        if len(output.hits) >= max_hits or scanned >= max_docs or not scroll_id:
+                            if len(output.hits) >= max_hits:
+                                # The cap is full. Stop collecting, but only
+                                # warn if a document actually remains unscanned;
+                                # an exact-end cap is complete coverage.
+                                remaining = len(page) - offset - 1
+                                if remaining > 0:
+                                    truncated_hits = True
+                                elif scroll_id:
+                                    probe = client.post(
+                                        "/_search/scroll",
+                                        json={"scroll": "1m", "scroll_id": scroll_id},
+                                    )
+                                    probe.raise_for_status()
+                                    probe_payload = probe.json()
+                                    scroll_id = probe_payload.get("_scroll_id", scroll_id)
+                                    truncated_hits = bool(
+                                        probe_payload.get("hits", {}).get("hits")
+                                    )
+                                stop = True
+                                break
+                        if stop:
+                            break
+                        if not scroll_id:
                             break
                         response = client.post(
                             "/_search/scroll",
@@ -399,8 +435,16 @@ class OpenSearchSweeper(BaseSweeper):
                             client.delete("/_search/scroll", json={"scroll_id": scroll_id})
                         except Exception:  # noqa: BLE001
                             pass
-                if scanned >= max_docs:
-                    output.warnings.append(f"opensearch document limit {max_docs} reached")
+                if truncated_docs:
+                    output.warnings.append(
+                        f"opensearch document limit {max_docs} reached; "
+                        "unscanned documents not verified"
+                    )
+                if truncated_hits:
+                    output.warnings.append(
+                        f"opensearch hit limit {max_hits} reached; "
+                        "additional residual hits may be unreported"
+                    )
         except Exception as exc:  # noqa: BLE001
             output.warnings.append(f"opensearch sweep failed: {exc}")
         return output

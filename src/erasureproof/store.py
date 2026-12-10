@@ -32,7 +32,7 @@ from .models import (
     Verdict,
     VerdictClass,
 )
-from .util import json_dumps, new_id, sha256_text, utcnow_iso
+from .util import json_dumps, new_id, redact_config, sha256_text, utcnow_iso
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS runs (
@@ -215,7 +215,10 @@ class Store:
         notes: str = "",
     ) -> RunInfo:
         run_id = new_id("run")
-        config_json = json_dumps(config, pretty=False)
+        # Credentials belong in the user's config, not in a shareable evidence
+        # pack. Persist a redacted snapshot; sweeps use the in-memory config.
+        snapshot = redact_config(config)
+        config_json = json_dumps(snapshot, pretty=False)
         started_at = utcnow_iso()
         with self.connect() as conn:
             conn.execute(
@@ -246,7 +249,7 @@ class Store:
             app_repo=app_repo,
             base_url=base_url,
             config_hash=sha256_text(config_json),
-            config_snapshot=config,
+            config_snapshot=snapshot,
             status=RunStatus.CREATED,
             started_at=started_at,
             parent_run_id=parent_run_id,
@@ -371,7 +374,7 @@ class Store:
                         run_id,
                         sink.id,
                         sink.kind.value,
-                        json_dumps(sink.options),
+                        json_dumps(redact_config(sink.options)),
                     )
                     for sink in sinks
                 ],

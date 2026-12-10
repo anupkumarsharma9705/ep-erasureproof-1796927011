@@ -30,7 +30,15 @@ from ..policy.engine import judge, load_policy_pack
 from ..report import generate_reports
 from ..store import Store
 from ..sweepers import build_sweeper
-from ..util import atomic_write_text, json_dumps, new_id, sha256_file, truncate, utcnow_iso
+from ..util import (
+    atomic_write_text,
+    json_dumps,
+    new_id,
+    redact_config,
+    sha256_file,
+    truncate,
+    utcnow_iso,
+)
 
 MAX_HITS_PER_RUN = 5000
 
@@ -83,6 +91,10 @@ class Pipeline:
         self.index: CanaryIndex | None = None
         self.driver = None
         self.last_phase: SweepPhase | None = None
+        # Exercise/erase problems that make the post-erasure result
+        # unverifiable; judge() turns them into unknown scope, never a pass.
+        self.unverified_reasons: list[str] = []
+        self._flows_data: dict[str, Any] | None = None
 
     # ------------------------------------------------------------- lifecycle
     def prepare(self) -> str:
@@ -124,19 +136,21 @@ class Pipeline:
         run_dir.mkdir(parents=True, exist_ok=True)
         return run_dir / filename
 
-    def _add_artifact(self, kind: str, path: Path) -> None:
+    def _add_artifact(self, kind: str, path: Path, *, upsert: bool = False) -> None:
         if not self.run_id:
             return
-        self.store.add_artifact(
-            Artifact(
-                id=new_id("artifact"),
-                run_id=self.run_id,
-                kind=kind,
-                path=str(path),
-                sha256=sha256_file(path),
-                created_at=utcnow_iso(),
-            )
+        artifact = Artifact(
+            id=new_id("artifact"),
+            run_id=self.run_id,
+            kind=kind,
+            path=str(path),
+            sha256=sha256_file(path),
+            created_at=utcnow_iso(),
         )
+        if upsert:
+            self.store.upsert_artifact(artifact)
+        else:
+            self.store.add_artifact(artifact)
 
     def _write_map(self) -> None:
         assert self.run_id is not None
@@ -146,7 +160,7 @@ class Pipeline:
             "app": self.config.app.name,
             "base_url": self.config.app.base_url,
             "sinks": [
-                {"id": sink.id, "kind": sink.kind.value, "options": sink.options}
+                {"id": sink.id, "kind": sink.kind.value, "options": redact_config(sink.options)}
                 for sink in self.config.sinks
             ],
             "flows": {
@@ -177,8 +191,15 @@ class Pipeline:
         for step in report.steps:
             state = "ok" if step.ok else "FAILED"
             self.console.detail(f"{step.name}: {state} ({step.duration_ms} ms)")
+            if not step.ok:
+                # Optional steps do not abort the run, but an unexercised flow
+                # leaves part of the app unverified. judge() records it.
+                self.unverified_reasons.append(
+                    f"flow step '{step.name}' failed: {step.error or 'unknown error'}"
+                )
         path = self._run_path("flows.json")
-        atomic_write_text(path, json_dumps(report.as_dict(), pretty=True) + "\n")
+        self._flows_data = report.as_dict()
+        atomic_write_text(path, json_dumps(redact_config(self._flows_data), pretty=True) + "\n")
         self._add_artifact("flows", path)
         return report
 
@@ -186,14 +207,40 @@ class Pipeline:
         assert self.driver is not None
         self.console.step("filing the erasure request")
         result = self.driver.run_step(self.config.flows.erase, raise_on_failure=True)
-        self.console.detail(f"{result.name}: ok ({result.duration_ms} ms)")
+        if result.ok:
+            self.console.detail(f"{result.name}: ok ({result.duration_ms} ms)")
+        else:
+            # Only optional erase steps reach this branch; a failed erasure
+            # request can never produce a clean proof.
+            message = result.error or "unknown error"
+            self.unverified_reasons.append(
+                f"erasure request '{result.name}' failed: {message}"
+            )
+            self.console.detail(f"{result.name}: FAILED ({message})")
+        if self._flows_data is not None:
+            # Keep the actual erase outcome in the same artifact the report
+            # renders, so the hero can never claim a request was filed when it
+            # failed (or omit it when it succeeded).
+            self._flows_data["erase"] = result.__dict__
+            path = self._run_path("flows.json")
+            atomic_write_text(
+                path, json_dumps(redact_config(self._flows_data), pretty=True) + "\n"
+            )
+            self._add_artifact("flows", path, upsert=True)
 
     def time_travel(self) -> None:
         assert self.driver is not None
         if not self.config.flows.time_travel:
             return
         self.console.step("fast-forwarding the clock for retention jobs")
-        self.driver.run_steps(self.config.flows.time_travel, raise_on_failure=True)
+        report = self.driver.run_steps(self.config.flows.time_travel, raise_on_failure=True)
+        for step in report.steps:
+            if not step.ok:
+                # Same rule as optional exercise steps: a skipped retention job
+                # leaves the time-travel sweep unverified.
+                self.unverified_reasons.append(
+                    f"time-travel step '{step.name}' failed: {step.error or 'unknown error'}"
+                )
 
     def sweep(self, phase: SweepPhase) -> tuple[int, list[str]]:
         assert self.run_id is not None
@@ -201,6 +248,9 @@ class Pipeline:
         sweep_id = self.store.start_sweep(self.run_id, phase)
         sinks = self.store.get_sinks(self.run_id)
         sink_ids = {row["sink_key"]: row["id"] for row in sinks}
+        # The store keeps a redacted snapshot for shareable evidence. Sweeps
+        # need the raw in-memory config so credentials still reach the sink.
+        configured_sinks = {sink.id: sink for sink in self.config.sinks}
         errors: list[SweepError] = []
         warnings: list[str] = []
         hits: list[Hit] = []
@@ -208,7 +258,8 @@ class Pipeline:
         coverage_gaps: dict[str, list[str]] = {}
         self.console.step(f"sweeping {len(sinks)} sinks ({phase.value})")
         for row in sinks:
-            sink_config = SinkConfig(
+            configured = configured_sinks.get(row["sink_key"])
+            sink_config = configured or SinkConfig(
                 id=row["sink_key"],
                 kind=row["kind"],
                 options=row["config"],
@@ -294,6 +345,66 @@ class Pipeline:
                 self.console.detail(f"{error.sink_id}: {error.message}")
         return len(hits), warnings
 
+    def _positive_control_missing(self) -> bool:
+        """True when a pre-erasure sweep ran but never observed a canary.
+
+        Without a positive control, a clean post-erasure sweep is indistinguishable
+        from data that never landed. That is unverified scope, never a pass.
+        """
+        assert self.run_id is not None
+        sweeps = self.store.get_sweeps(self.run_id)
+        if not any(row["phase"] == SweepPhase.PRE_ERASURE.value for row in sweeps):
+            return False
+        return not [
+            hit
+            for hit in self.store.get_hits(self.run_id, SweepPhase.PRE_ERASURE)
+            if hit["matched_encoding"] != COVERAGE_GAP_ENCODING
+        ]
+
+    def _record_unverified_scope(self, phase: SweepPhase, reasons: list[str]) -> None:
+        """Attach a synthetic coverage gap so judge() emits UNKNOWN verdicts."""
+        assert self.run_id is not None
+        if not reasons:
+            return
+        judged_sweeps = [
+            row for row in self.store.get_sweeps(self.run_id) if row["phase"] == phase.value
+        ]
+        if not judged_sweeps:
+            return
+        if self.index is not None:
+            anchor = sorted(self.index.canaries)[0]
+        else:
+            canaries = self.store.get_canaries(self.run_id)
+            if not canaries:
+                return
+            anchor = sorted(canary.id for canary in canaries)[0]
+        existing_gaps = {
+            hit["sink_key"]
+            for hit in self.store.get_hits(self.run_id, phase)
+            if hit["matched_encoding"] == COVERAGE_GAP_ENCODING
+        }
+        reason_text = truncate("; ".join(dict.fromkeys(reasons)), 240)
+        sweep_id = judged_sweeps[-1]["id"]
+        gap_hits = [
+            Hit(
+                id=new_id("hit"),
+                run_id=self.run_id,
+                sweep_id=sweep_id,
+                canary_id=anchor,
+                sink_id=sink["id"],
+                location=f"{sink['sink_key']}#unverified",
+                matched_encoding=COVERAGE_GAP_ENCODING,
+                redacted_context=reason_text,
+                occurrences=0,
+            )
+            for sink in self.store.get_sinks(self.run_id)
+            if sink["reachable"] and sink["sink_key"] not in existing_gaps
+        ]
+        if gap_hits:
+            self.store.add_hits(gap_hits)
+            sinks = ", ".join(hit.location.rsplit("#", 1)[0] for hit in gap_hits)
+            self.console.detail(f"unverified scope recorded for {sinks}")
+
     def judge(self) -> HitSummary:
         assert self.run_id is not None
         phases = {row["phase"] for row in self.store.get_sweeps(self.run_id)}
@@ -301,6 +412,14 @@ class Pipeline:
             phase = SweepPhase.POST_TIME_TRAVEL
         else:
             phase = SweepPhase.POST_ERASURE
+        reasons = list(self.unverified_reasons)
+        if self._positive_control_missing():
+            reasons.insert(
+                0,
+                "no canary was observed in any sink before erasure; a clean "
+                "post-erasure sweep cannot be distinguished from data that never landed",
+            )
+        self._record_unverified_scope(phase, reasons)
         hits = self.store.get_hits(self.run_id, phase)
         pack_path = (
             self.loaded.resolve(self.config.policy.pack_path)

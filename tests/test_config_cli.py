@@ -64,3 +64,34 @@ def test_cli_version_and_init(tmp_path: Path, monkeypatch) -> None:
     assert (tmp_path / "erasureproof.retention.yaml").exists()
     again = runner.invoke(app, ["init", "--app-name", "demo"])
     assert again.exit_code != 0
+
+
+def test_cli_map_redacts_sink_credentials(tmp_path: Path) -> None:
+    secret = "Super" + "Secret123"
+    config = tmp_path / "erasureproof.yaml"
+    config.write_text(
+        f"""version: 1
+app:
+  name: secret-fixture
+  repo: .
+  base_url: http://127.0.0.1:1
+flows:
+  order: []
+  erase: erase
+  steps: {{}}
+sinks:
+  - id: app-db
+    kind: postgres
+    options:
+      dsn: postgresql://qa_user:{secret}@127.0.0.1:5432/app
+report:
+  out_dir: out
+""",
+        encoding="utf-8",
+    )
+
+    result = CliRunner().invoke(app, ["map", "-c", str(config)])
+
+    assert result.exit_code == 0
+    assert secret not in result.stdout
+    assert "qa_user:***@" in result.stdout

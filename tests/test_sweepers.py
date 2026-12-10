@@ -8,8 +8,9 @@ from pathlib import Path
 
 from erasureproof.canary import CanaryIndex, mint_canaries
 from erasureproof.models import FieldType
+from erasureproof.sweepers.base import SweepOutput
 from erasureproof.sweepers.files import EgressSweeper, FilesSweeper, LogsSweeper
-from erasureproof.sweepers.structured import SqliteSweeper
+from erasureproof.sweepers.structured import OpenSearchSweeper, SqliteSweeper
 
 
 def make_index():
@@ -91,3 +92,90 @@ def test_missing_paths_degrade_to_warnings(tmp_path: Path) -> None:
     egress = EgressSweeper("egress", {"capture": str(tmp_path / "missing.jsonl")}, index).sweep()
     assert egress.hits == []
     assert egress.warnings
+
+
+class _FakeResponse:
+    def __init__(self, payload: dict) -> None:
+        self._payload = payload
+
+    def raise_for_status(self) -> None:
+        return None
+
+    def json(self) -> dict:
+        return self._payload
+
+
+class _FakeOpenSearchClient:
+    """Serves one initial search page, then the queued scroll pages."""
+
+    def __init__(self, pages: list[dict], **_kwargs) -> None:
+        self._pages = list(pages)
+        self._scrolls = 0
+
+    def __enter__(self) -> _FakeOpenSearchClient:
+        return self
+
+    def __exit__(self, *exc_info) -> bool:
+        return False
+
+    def post(self, url: str, **_kwargs) -> _FakeResponse:
+        if url.endswith("/_search"):
+            return _FakeResponse(self._pages[0])
+        self._scrolls += 1
+        if self._scrolls < len(self._pages):
+            return _FakeResponse(self._pages[self._scrolls])
+        return _FakeResponse({"hits": {"hits": []}})
+
+    def delete(self, *_args, **_kwargs) -> _FakeResponse:
+        return _FakeResponse({})
+
+
+def _opensearch_pages(count: int, needle: str) -> list[dict]:
+    docs = [
+        {"_index": "people", "_id": str(item), "_source": {"email": needle}}
+        for item in range(count)
+    ]
+    return [
+        {"hits": {"hits": docs}, "_scroll_id": "s0"},
+        {"hits": {"hits": []}, "_scroll_id": "s0"},
+    ]
+
+
+def _sweep_opensearch(
+    monkeypatch, index: CanaryIndex, pages: list[dict], **options
+) -> SweepOutput:
+    monkeypatch.setattr(
+        "erasureproof.sweepers.structured.httpx.Client",
+        lambda **_kwargs: _FakeOpenSearchClient(pages),
+    )
+    return OpenSearchSweeper(
+        "search",
+        {"url": "http://fake", "index": "people", **options},
+        index,
+    ).sweep()
+
+
+def test_opensearch_exact_document_limit_is_not_flagged(monkeypatch) -> None:
+    index, canaries = make_index()
+    pages = _opensearch_pages(2, canaries[FieldType.EMAIL].value)
+    output = _sweep_opensearch(monkeypatch, index, pages, max_docs=2)
+
+    assert len(output.hits) == 2
+    assert not any("document limit" in warning for warning in output.warnings)
+
+
+def test_opensearch_document_limit_beyond_index_warns(monkeypatch) -> None:
+    index, canaries = make_index()
+    pages = _opensearch_pages(3, canaries[FieldType.EMAIL].value)
+    output = _sweep_opensearch(monkeypatch, index, pages, max_docs=2)
+
+    assert any("document limit 2 reached" in warning for warning in output.warnings)
+
+
+def test_opensearch_hit_limit_warns_when_documents_remain(monkeypatch) -> None:
+    index, canaries = make_index()
+    pages = _opensearch_pages(3, canaries[FieldType.EMAIL].value)
+    output = _sweep_opensearch(monkeypatch, index, pages, max_docs=50, max_hits=1)
+
+    assert len(output.hits) == 1
+    assert any("hit limit 1 reached" in warning for warning in output.warnings)

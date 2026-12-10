@@ -12,7 +12,7 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 from .. import __version__
 from ..models import COVERAGE_GAP_ENCODING, Artifact, SweepPhase, VerdictClass
 from ..store import Store
-from ..util import json_dumps, redact, sha256_file, sha256_text, utcnow_iso
+from ..util import json_dumps, redact, redact_config, sha256_file, sha256_text, utcnow_iso
 
 EVIDENCE_SCHEMA = "erasureproof.evidence/v1"
 TEMPLATE_DIR = Path(__file__).resolve().parent / "templates"
@@ -47,6 +47,10 @@ def build_bundle(store: Store, run_id: str, *, title: str) -> dict[str, Any]:
     policy = store.get_policy(run_id)
     codex_calls = store.get_codex_calls(run_id)
     summary = store.summary(run_id)
+    # Defense in depth: redact again at render time so evidence packs from
+    # runs recorded before the store-side masking never leak credentials.
+    run = {**run, "config_snapshot": redact_config(run.get("config_snapshot", {}))}
+    sinks = [{**sink, "config": redact_config(sink.get("config", {}))} for sink in sinks]
     return {
         "schema": EVIDENCE_SCHEMA,
         "title": title,
@@ -257,6 +261,14 @@ def render_html(
         headline = "Erasure unverified — at least one scope could not be fully checked."
     else:
         headline = "The delete button told the truth — this run proves it."
+    flows = _flows(store, run_id)
+    erasure_step = flows.get("erase") if flows else None
+    if erasure_step is None and flows:
+        erase_name = (bundle["run"].get("config_snapshot") or {}).get("flows", {}).get("erase")
+        erasure_step = next(
+            (step for step in flows.get("steps", []) if step.get("name") == erase_name),
+            None,
+        )
     data = {
         "title": title,
         "bundle": bundle,
@@ -270,7 +282,8 @@ def render_html(
         "canaries": bundle["canaries"],
         "patches": bundle["patches"],
         "diff_excerpt": _diff_excerpt(store, run_id),
-        "flows": _flows(store, run_id),
+        "flows": flows,
+        "erasure": erasure_step,
         "codex_calls": bundle["codex_calls"],
         "limitations": LIMITATIONS,
         "disclaimer": bundle["disclaimer"],

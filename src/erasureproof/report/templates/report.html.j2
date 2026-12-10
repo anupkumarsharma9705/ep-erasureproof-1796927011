@@ -244,9 +244,22 @@
     <div class="kicker">DPDP erasure evidence · {{ bundle.policy.pack_id if bundle.policy else 'dpdp-2025.1' }}</div>
     <h1>{{ headline }}</h1>
     <p class="sub">
-      We planted unique synthetic canaries in <strong>{{ bundle.run.app_name }}</strong>, drove the real
-      signup → order → support → error flows, filed an erasure request, and swept every sink this
-      harness can reach. Deterministic code owns every verdict below.
+      We planted unique synthetic canaries in <strong>{{ bundle.run.app_name }}</strong>.
+      {% if flows and flows.steps %}
+      Recorded {{ flows.steps|length }} app flow step(s):
+      {{ flows.steps|map(attribute='name')|join(' → ') }}
+      ({{ flows.steps|selectattr('ok')|list|length }} ok).
+      {% else %}
+      No app flow results were recorded.
+      {% endif %}
+      {% if erasure and erasure.ok %}
+      The erasure request was filed.
+      {% elif erasure %}
+      The erasure request failed.
+      {% else %}
+      No erasure request result was recorded.
+      {% endif %}
+      Every reachable sink was swept; deterministic code owns every verdict below.
     </p>
     <div class="verdict-strip">
       <div class="metric violation">
@@ -290,7 +303,7 @@
       <li><span class="idx">2</span> <b>Seed</b> {{ canaries|length }} canaries</li>
       <li><span class="idx">3</span> <b>Exercise</b> {{ flows.steps|length if flows else 0 }} flow steps</li>
       <li><span class="idx">4</span> <b>Sweep</b> {{ phase_counts.pre_erasure }} pre-erase hits</li>
-      <li><span class="idx">5</span> <b>Erase</b> request filed</li>
+      <li><span class="idx">5</span> <b>Erase</b> {% if erasure and erasure.ok %}request filed{% elif erasure %}request failed{% else %}not recorded{% endif %}</li>
       <li><span class="idx">6</span> <b>Re-sweep</b> {{ phase_counts.post_erasure }} post-erase hits</li>
       <li><span class="idx">7</span> <b>Judge</b> {{ verdicts|length }} verdicts</li>
       <li><span class="idx">8</span> <b>Prove</b> evidence pack signed</li>
