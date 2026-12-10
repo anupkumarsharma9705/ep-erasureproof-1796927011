@@ -106,11 +106,13 @@ def redact_context(text: str, needles: Iterable[str], *, window: int = 36) -> st
 
 
 def glob_match(value: str, pattern: str) -> bool:
-    """Match a path-ish string against a glob.
+    """Match a reported sink location against a glob pattern.
 
-    Supports '**' semantics via fnmatch on both the full value and the
-    basename, so ``orders.*`` matches ``orders.email`` and ``invoices/*``
-    matches ``invoices/inv-1.json``.
+    Matching is against the whole location string. ``*`` may cross ``/``
+    because locations are opaque labels (``invoices/inv-1.json:4``), not
+    filesystem paths. There is deliberately no basename fallback: a
+    declaration written for ``orders#*`` must not silently cover
+    ``backups/orders#*``.
     """
     if not pattern:
         return True
@@ -119,8 +121,6 @@ def glob_match(value: str, pattern: str) -> bool:
     if fnmatch.fnmatchcase(value, pattern):
         return True
     if pattern.startswith("**/") and fnmatch.fnmatchcase(value, pattern[3:]):
-        return True
-    if fnmatch.fnmatchcase(Path(value).name, pattern):
         return True
     # Treat '*' as also crossing separators for simple scope patterns.
     regex = fnmatch.translate(pattern.replace("/", "\u0000"))

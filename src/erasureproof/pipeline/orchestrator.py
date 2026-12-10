@@ -16,6 +16,7 @@ from ..canary import CanaryIndex, mint_canaries
 from ..config import LoadedConfig, RetentionManifest
 from ..drivers import FlowReport, build_driver
 from ..models import (
+    COVERAGE_GAP_ENCODING,
     Artifact,
     Hit,
     HitSummary,
@@ -29,7 +30,7 @@ from ..policy.engine import judge, load_policy_pack
 from ..report import generate_reports
 from ..store import Store
 from ..sweepers import build_sweeper
-from ..util import atomic_write_text, json_dumps, new_id, sha256_file, utcnow_iso
+from ..util import atomic_write_text, json_dumps, new_id, sha256_file, truncate, utcnow_iso
 
 MAX_HITS_PER_RUN = 5000
 
@@ -204,6 +205,7 @@ class Pipeline:
         warnings: list[str] = []
         hits: list[Hit] = []
         seen: set[tuple[str, str, str]] = set()
+        coverage_gaps: dict[str, list[str]] = {}
         self.console.step(f"sweeping {len(sinks)} sinks ({phase.value})")
         for row in sinks:
             sink_config = SinkConfig(
@@ -212,6 +214,15 @@ class Pipeline:
                 options=row["config"],
             )
             options = self.loaded.sink_options(sink_config)
+            sink_problems: list[str] = []
+            added = 0
+            if len(hits) >= MAX_HITS_PER_RUN:
+                sink_problems.append(
+                    f"run hit limit {MAX_HITS_PER_RUN} reached; sink was not swept"
+                )
+                coverage_gaps[row["sink_key"]] = list(dict.fromkeys(sink_problems))
+                self.console.detail(f"{row['sink_key']}: skipped (run hit limit)")
+                continue
             try:
                 sweeper = build_sweeper(row["sink_key"], row["kind"], options, self.index)
                 output = sweeper.sweep()
@@ -219,34 +230,62 @@ class Pipeline:
                 message = f"{type(exc).__name__}: {exc}"
                 errors.append(SweepError(sink_id=row["sink_key"], message=message))
                 self.store.mark_sink(self.run_id, row["sink_key"], reachable=False, error=message)
+                sink_problems.append(message)
                 self.console.detail(f"{row['sink_key']}: ERROR {message}")
-                continue
-            self.store.mark_sink(self.run_id, row["sink_key"], reachable=True, error=None)
-            warnings.extend(f"{row['sink_key']}: {warning}" for warning in output.warnings)
-            added = 0
-            for raw in output.hits:
-                key = (raw.canary_id, row["sink_key"], raw.location)
-                if key in seen:
-                    continue
-                seen.add(key)
-                if len(hits) >= MAX_HITS_PER_RUN:
-                    warnings.append(f"hit limit {MAX_HITS_PER_RUN} reached; sweep truncated")
-                    break
+            else:
+                self.store.mark_sink(self.run_id, row["sink_key"], reachable=True, error=None)
+                warnings.extend(f"{row['sink_key']}: {warning}" for warning in output.warnings)
+                sink_problems.extend(output.warnings)
+                for raw in output.hits:
+                    key = (raw.canary_id, row["sink_key"], raw.location)
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                    if len(hits) >= MAX_HITS_PER_RUN:
+                        message = f"run hit limit {MAX_HITS_PER_RUN} reached; sweep truncated"
+                        if message not in warnings:
+                            warnings.append(message)
+                        sink_problems.append(message)
+                        break
+                    hits.append(
+                        Hit(
+                            id=new_id("hit"),
+                            run_id=self.run_id,
+                            sweep_id=sweep_id,
+                            canary_id=raw.canary_id,
+                            sink_id=sink_ids[row["sink_key"]],
+                            location=raw.location,
+                            matched_encoding=raw.matched_encoding,
+                            redacted_context=raw.redacted_context,
+                            occurrences=raw.occurrences,
+                        )
+                    )
+                    added += 1
+                self.console.detail(f"{row['sink_key']}: {added} hit(s)")
+            if sink_problems:
+                coverage_gaps[row["sink_key"]] = list(dict.fromkeys(sink_problems))
+        if coverage_gaps and self.index is not None:
+            # A sweep that could not run (or was truncated) tells us nothing about
+            # the unscanned region. Record a synthetic hit so the judge can
+            # classify the gap as UNKNOWN instead of silently counting it as clean.
+            anchor = sorted(self.index.canaries)[0]
+            for sink_key, reasons in coverage_gaps.items():
                 hits.append(
                     Hit(
                         id=new_id("hit"),
                         run_id=self.run_id,
                         sweep_id=sweep_id,
-                        canary_id=raw.canary_id,
-                        sink_id=sink_ids[row["sink_key"]],
-                        location=raw.location,
-                        matched_encoding=raw.matched_encoding,
-                        redacted_context=raw.redacted_context,
-                        occurrences=raw.occurrences,
+                        canary_id=anchor,
+                        sink_id=sink_ids[sink_key],
+                        location=f"{sink_key}#coverage-gap",
+                        matched_encoding=COVERAGE_GAP_ENCODING,
+                        redacted_context=truncate("; ".join(reasons), 240),
+                        occurrences=0,
                     )
                 )
-                added += 1
-            self.console.detail(f"{row['sink_key']}: {added} hit(s)")
+            self.console.detail(
+                f"coverage gaps recorded for {', '.join(sorted(coverage_gaps))}"
+            )
         self.store.add_hits(hits)
         self.store.finish_sweep(sweep_id, errors, warnings=warnings)
         self.last_phase = phase

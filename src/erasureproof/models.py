@@ -9,6 +9,12 @@ from pydantic import BaseModel, Field
 
 from .util import utcnow_iso
 
+# Sentinel for synthetic hits that mark a sink which could not be fully swept
+# (missing driver, unreadable path, truncated scan). These are not detections;
+# they exist so the judge can turn "we could not look" into an UNKNOWN verdict
+# instead of a silent pass.
+COVERAGE_GAP_ENCODING = "coverage-gap"
+
 
 class FieldType(StrEnum):
     EMAIL = "email"

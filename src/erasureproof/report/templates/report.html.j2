@@ -348,7 +348,7 @@
               fill="#dbe5f2" font-family="ui-monospace, monospace" font-size="10.5">{{ node.key }}</text>
         <text x="{{ node.x + 16 if node.x >= 450 else node.x - 16 }}" y="{{ node.y + 12 }}"
               text-anchor="{{ 'start' if node.x >= 450 else 'end' }}"
-              fill="#6d8098" font-family="ui-monospace, monospace" font-size="8.5">{{ node.violation }}V · {{ node.declared_retention }}D · {{ node.unknown }}U{% if not node.reachable %} · unreachable{% endif %}</text>
+              fill="#6d8098" font-family="ui-monospace, monospace" font-size="8.5">{{ node.violation }}V · {{ node.declared_retention }}D · {{ node.unknown }}U{% if not node.reachable %} · unreachable{% elif node.partial %} · partial scan{% endif %}</text>
         {% endfor %}
       </svg>
     </div>

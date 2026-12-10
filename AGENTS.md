@@ -19,7 +19,7 @@ If you change the demo app, regenerate the replay patch and run the e2e test. Th
 2. **Never trust model output without validation.** Codex outputs go through `codex/schemas/*.json`; patches are captured by `git diff`, not authored in JSON.
 3. **Acceptance is earned.** A fix is accepted iff the app's own tests pass **and** violations drop on a fresh canary run. Never weaken this rule to make a demo pass.
 4. **The store is the source of truth.** Reports are rendered from SQLite rows. Do not hand-edit evidence JSON, HTML or SARIF.
-5. **Unknown stays unknown.** Backups and unreachable third-party scopes must never be reported as passes. Missing drivers produce warnings; they must not crash a run.
+5. **Unknown stays unknown.** Backups and unreachable third-party scopes must never be reported as passes. Missing drivers produce warnings; they must not crash a run. Sweeper warnings (truncation, missing paths, unavailable drivers) become `EP-COVERAGE-GAP` unknown verdicts via a synthetic coverage-gap hit; do not drop warnings on the floor.
 6. **No real personal data.** Emails use `.invalid`; values are synthetic. No production scanning, no consent tooling, no compliance score or certificate.
 7. **Synthetic canaries are redacted in presentation but preserved in detection.** Keep canary encodings and matching coverage when touching `canary.py`; add a test for any new encoding.
 8. **Policy packs are versioned.** Changing `policy/packs/dpdp-2025.1.yaml` requires re-checking the demo expectations and being explicit that this is a planning aid, not legal advice.

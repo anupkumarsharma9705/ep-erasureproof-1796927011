@@ -15,8 +15,29 @@ from typing import Any
 
 import httpx
 
-from ..util import parse_env_ref, truncate
+from ..util import parse_env_ref, sha256_text, truncate
 from .base import BaseSweeper, RawHit, SweepOutput, best_match_per_canary
+
+
+def _single_pk_column(conn: Any, schema: str, table: str) -> str | None:
+    """Return the primary-key column when the table has exactly one, else None."""
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                """SELECT a.attname
+                   FROM pg_index i
+                   JOIN pg_attribute a
+                     ON a.attrelid = i.indrelid AND a.attnum = ANY(i.indkey)
+                   JOIN pg_class c ON c.oid = i.indrelid
+                   JOIN pg_namespace n ON n.oid = c.relnamespace
+                   WHERE i.indisprimary AND n.nspname = %s AND c.relname = %s
+                   ORDER BY a.attnum""",
+                (schema, table),
+            )
+            columns = [row["attname"] for row in cur.fetchall()]
+    except Exception:  # noqa: BLE001 - fall back to content-addressed locations
+        return None
+    return columns[0] if len(columns) == 1 else None
 
 
 def _value_to_text(value: Any) -> str | None:
@@ -58,12 +79,20 @@ class SqliteSweeper(BaseSweeper):
                 if len(output.hits) >= max_hits:
                     break
                 rows_scanned = 0
+                truncated_rows = False
                 quoted = '"' + table.replace('"', '""') + '"'
+                # Fetch one extra row so a table that merely has exactly
+                # max_rows rows is not reported as truncated.
                 try:
-                    cursor = conn.execute(f"SELECT rowid AS _ep_rowid, * FROM {quoted} LIMIT {max_rows}")
+                    cursor = conn.execute(
+                        f"SELECT rowid AS _ep_rowid, * FROM {quoted} LIMIT {max_rows + 1}"
+                    )
                 except sqlite3.OperationalError:
-                    cursor = conn.execute(f"SELECT * FROM {quoted} LIMIT {max_rows}")
+                    cursor = conn.execute(f"SELECT * FROM {quoted} LIMIT {max_rows + 1}")
                 for row_index, row in enumerate(cursor):
+                    if rows_scanned >= max_rows:
+                        truncated_rows = True
+                        break
                     rows_scanned += 1
                     rowid = row["_ep_rowid"] if "_ep_rowid" in row.keys() else row_index
                     for column in row.keys():
@@ -94,8 +123,10 @@ class SqliteSweeper(BaseSweeper):
                             break
                     if len(output.hits) >= max_hits:
                         break
-                if rows_scanned >= max_rows:
-                    output.warnings.append(f"{table}: row limit {max_rows} reached")
+                if truncated_rows:
+                    output.warnings.append(
+                        f"{table}: row limit {max_rows} reached; unscanned rows not verified"
+                    )
         finally:
             conn.close()
         return output
@@ -142,15 +173,34 @@ class PostgresSweeper(BaseSweeper):
                 identifier = (
                     '"' + schema.replace('"', '""') + '"."' + name.replace('"', '""') + '"'
                 )
+                # Locations must be stable across runs, or retention
+                # declarations silently stop matching when the planner
+                # reorders rows. Prefer the primary key; otherwise address the
+                # row by a content hash (stable while the row is unchanged).
+                pk_column = _single_pk_column(conn, schema, name)
                 try:
                     with conn.cursor() as cur:
-                        cur.execute(f"SELECT * FROM {identifier} LIMIT {max_rows}")
+                        if pk_column:
+                            quoted_pk = '"' + pk_column.replace('"', '""') + '"'
+                            cur.execute(
+                                f"SELECT * FROM {identifier} "
+                                f"ORDER BY {quoted_pk} LIMIT {max_rows + 1}"
+                            )
+                        else:
+                            cur.execute(f"SELECT * FROM {identifier} LIMIT {max_rows + 1}")
                         rows = cur.fetchall()
                 except Exception as exc:  # noqa: BLE001
                     output.warnings.append(f"cannot scan {schema}.{name}: {exc}")
                     conn.rollback()
                     continue
-                for row_index, row in enumerate(rows):
+                truncated_rows = len(rows) > max_rows
+                for row in rows[:max_rows]:
+                    if pk_column:
+                        row_key = str(row.get(pk_column))
+                    else:
+                        row_key = sha256_text(
+                            json.dumps(row, sort_keys=True, default=str)
+                        )[:16]
                     for column, value in row.items():
                         text = _value_to_text(value)
                         if not text:
@@ -162,7 +212,7 @@ class PostgresSweeper(BaseSweeper):
                             output.hits.append(
                                 RawHit(
                                     sink_key=self.sink_key,
-                                    location=f"{schema}.{name}#{row_index}.{column}",
+                                    location=f"{schema}.{name}#{row_key}.{column}",
                                     canary_id=canary_id,
                                     matched_encoding=match.encoding,
                                     redacted_context=truncate(match.context),
@@ -174,6 +224,15 @@ class PostgresSweeper(BaseSweeper):
                             break
                     if len(output.hits) >= max_hits:
                         break
+                if truncated_rows:
+                    output.warnings.append(
+                        f"{schema}.{name}: row limit {max_rows} reached; "
+                        "unscanned rows not verified"
+                    )
+                if len(output.hits) >= max_hits:
+                    output.warnings.append(
+                        f"{schema}.{name}: hit limit {max_hits} reached; sweep truncated"
+                    )
         finally:
             conn.close()
         return output

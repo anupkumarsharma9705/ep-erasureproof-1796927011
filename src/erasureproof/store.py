@@ -16,6 +16,7 @@ from typing import Any
 
 from . import __version__
 from .models import (
+    COVERAGE_GAP_ENCODING,
     Artifact,
     Canary,
     CodexCall,
@@ -709,8 +710,8 @@ class Store:
             sinks_with_hits = conn.execute(
                 """SELECT COUNT(DISTINCT sink_id) FROM hits h
                    JOIN sweeps s ON s.id = h.sweep_id
-                   WHERE h.run_id = ? AND s.phase = ?""",
-                (run_id, judged_phase),
+                   WHERE h.run_id = ? AND s.phase = ? AND h.matched_encoding != ?""",
+                (run_id, judged_phase, COVERAGE_GAP_ENCODING),
             ).fetchone()[0]
         counts = {row["verdict_class"]: row["count"] for row in rows}
         total = sum(counts.values())

@@ -14,7 +14,7 @@ import yaml
 from pydantic import BaseModel, Field, ValidationError
 
 from ..config import RetentionDeclaration, RetentionManifest
-from ..models import FieldType, Verdict, VerdictClass
+from ..models import COVERAGE_GAP_ENCODING, FieldType, Verdict, VerdictClass
 from ..util import glob_match, new_id, sha256_file
 
 DEFAULT_PACK = "dpdp-2025.1"
@@ -113,6 +113,25 @@ def judge(
     """Classify each residual hit as violation, declared retention or unknown."""
     verdicts: list[Verdict] = []
     for hit in hits:
+        if hit.get("matched_encoding") == COVERAGE_GAP_ENCODING:
+            sink_key = hit.get("sink_key") or "unknown sink"
+            reason = hit.get("redacted_context") or "no details recorded"
+            verdicts.append(
+                Verdict(
+                    id=new_id("verdict"),
+                    run_id=run_id,
+                    hit_id=hit["id"],
+                    cls=VerdictClass.UNKNOWN,
+                    rule_id="EP-COVERAGE-GAP",
+                    rationale=(
+                        f"Sink '{sink_key}' could not be fully verified: {reason}. "
+                        "Erasure cannot be confirmed for anything hidden by the "
+                        "unscanned region. Never reported as a pass."
+                    ),
+                    evidence_ids=[hit["id"]],
+                )
+            )
+            continue
         matched_declaration = next(
             (decl for decl in manifest.declarations if _declaration_matches(decl, hit)), None
         )

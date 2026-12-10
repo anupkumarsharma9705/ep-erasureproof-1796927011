@@ -42,6 +42,15 @@ def test_glob_semantics() -> None:
     assert not glob_match("users#1.email", "orders#*")
 
 
+def test_glob_has_no_basename_fallback() -> None:
+    # A declaration for the live table must not silently cover a backup path
+    # whose basename happens to match.
+    assert not glob_match("backups/orders#1.customer_name", "orders#*")
+    assert glob_match("backups/orders#1.customer_name", "**/orders#*")
+    # Filesystem-style Windows separators are normalised, not basename matched.
+    assert not glob_match("backups\\orders#1.customer_name", "orders#*")
+
+
 def test_cli_version_and_init(tmp_path: Path, monkeypatch) -> None:
     runner = CliRunner()
     result = runner.invoke(app, ["version"])

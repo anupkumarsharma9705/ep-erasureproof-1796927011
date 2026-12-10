@@ -10,7 +10,7 @@ from typing import Any
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from .. import __version__
-from ..models import Artifact, SweepPhase, VerdictClass
+from ..models import COVERAGE_GAP_ENCODING, Artifact, SweepPhase, VerdictClass
 from ..store import Store
 from ..util import json_dumps, redact, sha256_file, sha256_text, utcnow_iso
 
@@ -23,6 +23,7 @@ LIMITATIONS = [
     "A sweep proves presence, not age. Declared retention windows are reported as declared, not verified.",
     "Backups and unadapted third-party systems are reported as unknown, never as passes.",
     "Values that are hashed with an unknown salt, encrypted, or heavily transformed can evade canary detection.",
+    "Sweeps are bounded: oversized files, truncated tables and hit caps are reported as unknown scope, not scanned in full.",
     "The sandbox scope for the MVP is Compose-style web apps; native mobile and closed SaaS are out of scope.",
 ]
 
@@ -99,12 +100,14 @@ def _sink_summary(store: Store, run_id: str) -> list[dict[str, Any]]:
     sinks = store.get_sinks(run_id)
     verdicts = store.get_verdicts(run_id)
     hits = store.get_hits(run_id)
+    judged_phase = _judged_phase(store, run_id)
     by_sink: dict[str, dict[str, Any]] = {}
     for sink in sinks:
         by_sink[sink["sink_key"]] = {
             "key": sink["sink_key"],
             "kind": sink["kind"],
             "reachable": sink["reachable"],
+            "partial": False,
             "error": sink["error"],
             "pre": 0,
             "post": 0,
@@ -118,6 +121,10 @@ def _sink_summary(store: Store, run_id: str) -> list[dict[str, Any]]:
         if not sink:
             continue
         entry = by_sink[sink["sink_key"]]
+        if hit["matched_encoding"] == COVERAGE_GAP_ENCODING:
+            if hit["phase"] == judged_phase:
+                entry["partial"] = True
+            continue
         if hit["phase"] == SweepPhase.PRE_ERASURE.value:
             entry["pre"] += 1
         elif hit["phase"] == SweepPhase.POST_ERASURE.value:
@@ -156,7 +163,12 @@ def _map_nodes(sink_summary: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def _phase_counts(store: Store, run_id: str) -> dict[str, int]:
-    hits = store.get_hits(run_id)
+    # Coverage-gap markers are synthetic; they must not inflate canary hit counts.
+    hits = [
+        hit
+        for hit in store.get_hits(run_id)
+        if hit["matched_encoding"] != COVERAGE_GAP_ENCODING
+    ]
     return {
         "pre_erasure": sum(1 for hit in hits if hit["phase"] == SweepPhase.PRE_ERASURE.value),
         "post_erasure": sum(1 for hit in hits if hit["phase"] == SweepPhase.POST_ERASURE.value),
@@ -164,6 +176,13 @@ def _phase_counts(store: Store, run_id: str) -> dict[str, int]:
             1 for hit in hits if hit["phase"] == SweepPhase.POST_TIME_TRAVEL.value
         ),
     }
+
+
+def _judged_phase(store: Store, run_id: str) -> str:
+    phases = {row["phase"] for row in store.get_sweeps(run_id)}
+    if SweepPhase.POST_TIME_TRAVEL.value in phases:
+        return SweepPhase.POST_TIME_TRAVEL.value
+    return SweepPhase.POST_ERASURE.value
 
 
 def _flows(store: Store, run_id: str) -> dict[str, Any] | None:
@@ -232,11 +251,12 @@ def render_html(
     summary = bundle["summary"]
     violation_rows = [row for row in verdicts if row["verdict_class"] == "violation"]
     top_finding = violation_rows[0] if violation_rows else None
-    headline = (
-        "The app said deleted. The canary disagreed."
-        if summary["violations"] > 0
-        else "The delete button told the truth — this run proves it."
-    )
+    if summary["violations"] > 0:
+        headline = "The app said deleted. The canary disagreed."
+    elif summary["unknown"] > 0:
+        headline = "Erasure unverified — at least one scope could not be fully checked."
+    else:
+        headline = "The delete button told the truth — this run proves it."
     data = {
         "title": title,
         "bundle": bundle,

@@ -146,6 +146,7 @@ The core verifier and the demo are designed to run without Docker. Docker-backed
 - **No consent tooling.** It verifies erasure/retention behaviour; it does not collect consent.
 - **A sweep proves presence, not age.** A canary in an invoice object proves the record survived, not that it is inside a lawful retention window.
 - **Backups and unadapted third-party SaaS are unknown.** They are flagged, not passed.
+- **Bounded sweeps are unknown, not clean.** Files over the size cap, tables past the row cap and runs past the hit cap leave an unscanned region. That region is reported as `unknown` (`EP-COVERAGE-GAP`), never as a pass.
 - **Encryption, unknown salts and heavy transformations** can hide a canary. The report states this.
 - **Policy pack is a planning aid.** Rule numbers and commencement dates must be re-checked against the final gazette text. Nothing here is legal advice.
 - **Native mobile apps and closed SaaS** are out of scope for this MVP.
