@@ -1,7 +1,0 @@
-cli exit: 0
-summary tail: declared retention            0 | unknown scope                 0 | sinks with post-erasure hits  0 | report                        C:\Users\akash\AppData\Local\Temp\tmpx5oex28x\… | evidence                      C:\Users\akash\AppData\Local\Temp\tmpx5oex28x\… | sarif                         C:\Users\akash\AppData\Local\Temp\tmpx5oex28x\…
-summary: {'total': 0, 'violations': 0, 'declared_retention': 0, 'unknown': 0, 'sinks_with_hits': 0}
-pre hits: 0
-post hits: 0
-sweep warnings: [('post_erasure', []), ('pre_erasure', [])]
-headline: The delete button told the truth ? this run proves it.

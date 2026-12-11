@@ -1,3 +1,0 @@
-wrote erasureproof.yaml and erasureproof.retention.yaml
-Edit the sinks and flows, then run ep run.
- init_exit=\; python -m erasureproof.cli map 2>&1 | Select-Object -First 8; Write-Output \map_exit=\; python -m erasureproof.cli init 2>&1 | Select-Object -Last 3; Write-Output \reinit_exit=

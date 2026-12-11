@@ -1,6 +1,0 @@
-CASE exact_max_docs: docs=2 hits=2 warned=True warnings=['opensearch document limit 2 reached'] expected_warning=False
-  verdict: DISHONEST
-CASE beyond_max_docs: docs=3 hits=2 warned=True warnings=['opensearch document limit 2 reached'] expected_warning=True
-  verdict: HONEST
-CASE hit_limit: docs=3 hits=1 warned=False warnings=[] expected_warning=True
-  verdict: DISHONEST

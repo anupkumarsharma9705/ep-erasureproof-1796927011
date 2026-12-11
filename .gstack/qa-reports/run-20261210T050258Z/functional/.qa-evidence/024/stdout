@@ -1,4 +1,0 @@
-demo hits: 48
-contexts containing a different canary in clear: 13
-affected sink/location pairs: 7
-sample locations: [('app-db', 'support_tickets#1.message'), ('app-logs', 'app.log:1'), ('backups', 'nightly/backup-1796879301-2748-usr_9e10695d624b.json:7'), ('backups', 'nightly/backup-1796879305-db77-usr_9e10695d624b.json:7'), ('error-tracker', 'egress#1 POST /collect'), ('search-index', 'orders.jsonl:1')]

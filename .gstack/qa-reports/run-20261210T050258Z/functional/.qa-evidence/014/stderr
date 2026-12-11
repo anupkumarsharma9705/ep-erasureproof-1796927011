@@ -1,8 +1,0 @@
-=utf-8 : The term '=utf-8' is not recognized as the name of a cmdlet, function, script file, or operable program. 
-Check the spelling of the name, or if a path was included, verify that the path is correct and try again.
-At line:1 char:1
-+ ='utf-8'; python C:\Users\akash\AppData\Local\Temp\opencode\qa-probes ...
-+ ~~~~~~~~
-    + CategoryInfo          : ObjectNotFound: (=utf-8:String) [], CommandNotFoundException
-    + FullyQualifiedErrorId : CommandNotFoundException
- 
