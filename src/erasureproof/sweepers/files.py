@@ -42,6 +42,8 @@ class FilesSweeper(BaseSweeper):
                 [root],
                 include=self.options.get("include"),
                 exclude=self.options.get("exclude"),
+                follow_symlinks=bool(self.options.get("follow_symlinks", False)),
+                warnings=output.warnings,
             ):
                 hits, warning = self._scan_file(
                     file_path,

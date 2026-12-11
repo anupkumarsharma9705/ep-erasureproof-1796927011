@@ -100,6 +100,26 @@ def _write_artifact(
     store.upsert_artifact(artifact)
 
 
+# `evidence` cannot hash itself, and `latest-report.html` is a shared pointer
+# overwritten by every run. Including either would make the manifest stale as
+# soon as another generation happens, so the pack covers immutable per-run
+# artifacts only.
+_MANIFEST_EXCLUDED_KINDS = frozenset({"evidence", "html_latest"})
+
+
+def _artifact_manifest(store: Store, run_id: str) -> list[dict[str, Any]]:
+    """Artifacts covered by the evidence pack.
+
+    Every entry is read from the store after the files were written in this
+    generation, so re-renders cannot keep stale hashes from an earlier one.
+    """
+    return [
+        artifact
+        for artifact in store.get_artifacts(run_id)
+        if artifact["kind"] not in _MANIFEST_EXCLUDED_KINDS
+    ]
+
+
 def _sink_summary(store: Store, run_id: str) -> list[dict[str, Any]]:
     sinks = store.get_sinks(run_id)
     verdicts = store.get_verdicts(run_id)
@@ -393,8 +413,22 @@ def generate_reports(
 ) -> dict[str, str]:
     run_dir = out_dir / "runs" / run_id
     run_dir.mkdir(parents=True, exist_ok=True)
-    bundle = build_bundle(store, run_id, title=title)
     evidence_path = run_dir / "evidence.json"
+    sarif_path = run_dir / "results.sarif"
+    html_path = run_dir / "report.html"
+    latest = out_dir / "latest-report.html"
+
+    # Write every report artifact before building the evidence manifest. The
+    # manifest is read back from the store, so a re-render records the hashes
+    # of the bytes this call actually shipped.
+    sarif_text = json_dumps(render_sarif(store, run_id), pretty=True) + "\n"
+    _write_artifact(store, run_id, "sarif", sarif_path, sarif_text)
+    html = render_html(store, run_id, title=title, compare_run_id=compare_run_id)
+    _write_artifact(store, run_id, "html", html_path, html)
+    _write_artifact(store, run_id, "html_latest", latest, html)
+
+    bundle = build_bundle(store, run_id, title=title)
+    bundle["artifacts"] = _artifact_manifest(store, run_id)
     _write_artifact(
         store,
         run_id,
@@ -402,15 +436,6 @@ def generate_reports(
         evidence_path,
         json_dumps(bundle, pretty=True) + "\n",
     )
-    sarif_path = run_dir / "results.sarif"
-    _write_artifact(
-        store, run_id, "sarif", sarif_path, json_dumps(render_sarif(store, run_id), pretty=True) + "\n"
-    )
-    html_path = run_dir / "report.html"
-    html = render_html(store, run_id, title=title, compare_run_id=compare_run_id)
-    _write_artifact(store, run_id, "html", html_path, html)
-    latest = out_dir / "latest-report.html"
-    _write_artifact(store, run_id, "html_latest", latest, html)
     return {
         "evidence": str(evidence_path),
         "sarif": str(sarif_path),

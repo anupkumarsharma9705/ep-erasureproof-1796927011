@@ -6,6 +6,8 @@ import json
 import sqlite3
 from pathlib import Path
 
+import pytest
+
 from erasureproof.canary import CanaryIndex, mint_canaries
 from erasureproof.models import FieldType
 from erasureproof.sweepers.base import SweepOutput
@@ -52,6 +54,72 @@ def test_files_sweeper_scans_nested_cache_and_ignores_venv(tmp_path: Path) -> No
     output = FilesSweeper("session-cache", {"root": str(cache)}, index).sweep()
     assert len(output.hits) == 1
     assert output.hits[0].canary_id == canaries[FieldType.EMAIL].id
+    # A hard-coded ignore rule is unscanned scope, not proof of cleanliness.
+    assert any(
+        ".venv" in warning and "contents not verified" in warning
+        for warning in output.warnings
+    )
+
+
+def test_files_sweeper_warns_when_symlink_is_not_followed(tmp_path: Path) -> None:
+    index, canaries = make_index()
+    root = tmp_path / "files"
+    root.mkdir()
+    target = tmp_path / "outside.txt"
+    target.write_text(canaries[FieldType.EMAIL].value, encoding="utf-8")
+    link = root / "link.txt"
+    try:
+        link.symlink_to(target)
+    except OSError as exc:
+        pytest.skip(f"symlinks unavailable: {exc}")
+
+    output = FilesSweeper("files", {"root": str(root)}, index).sweep()
+    assert output.hits == []
+    assert any("symlink not followed" in warning for warning in output.warnings)
+
+
+def test_hit_context_redacts_every_canary_on_the_line(tmp_path: Path) -> None:
+    index, canaries = make_index()
+    email = canaries[FieldType.EMAIL]
+    phone = canaries[FieldType.PHONE]
+    line = f"email={email.value} phone={phone.value}\n"
+    (tmp_path / "both.txt").write_text(line, encoding="utf-8")
+
+    output = FilesSweeper("files", {"root": str(tmp_path)}, index).sweep()
+    hits = {hit.canary_id: hit for hit in output.hits}
+    assert set(hits) == {email.id, phone.id}
+    for hit in hits.values():
+        assert email.value not in hit.redacted_context
+        assert phone.value not in hit.redacted_context
+
+
+def test_sqlite_without_rowid_locations_are_content_addressed(tmp_path: Path) -> None:
+    index, canaries = make_index()
+    email = canaries[FieldType.EMAIL]
+
+    def make_db(path: Path, rows: list[tuple[str, str]]) -> None:
+        conn = sqlite3.connect(path)
+        conn.execute(
+            "CREATE TABLE people (id TEXT PRIMARY KEY, email TEXT NOT NULL) WITHOUT ROWID"
+        )
+        conn.executemany("INSERT INTO people (id, email) VALUES (?, ?)", rows)
+        conn.commit()
+        conn.close()
+
+    first = tmp_path / "a.db"
+    second = tmp_path / "b.db"
+    make_db(first, [("m", email.value)])
+    make_db(second, [("a", "clean@example.invalid"), ("m", email.value)])
+
+    first_hits = SqliteSweeper("db", {"path": str(first)}, index).sweep()
+    second_hits = SqliteSweeper("db", {"path": str(second)}, index).sweep()
+    first_locations = [hit.location for hit in first_hits.hits if hit.canary_id == email.id]
+    second_locations = [hit.location for hit in second_hits.hits if hit.canary_id == email.id]
+
+    assert first_locations == second_locations
+    assert first_locations
+    # An unrelated row must not shift the same logical row's location.
+    assert "#0." not in first_locations[0]
 
 
 def test_logs_sweeper_reports_line_numbers(tmp_path: Path) -> None:

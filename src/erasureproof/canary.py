@@ -149,6 +149,16 @@ class CanaryIndex:
                 seen.add(text)
                 needles.append(Needle(text=text, canary_id=canary.id, encoding=encoding))
         self.needles = sorted(needles, key=lambda needle: len(needle.text), reverse=True)
+        # Every encoding for the run, used to mask any other canary that shares
+        # a context line. A snippet must not reveal a second canary in clear.
+        self.all_encodings: tuple[str, ...] = tuple(
+            dict.fromkeys(
+                text
+                for canary in canaries
+                for text in canary.encodings.values()
+                if len(text) >= 5 and text.strip()
+            )
+        )
 
     def search(self, text: str, *, max_matches: int = 200) -> list[CanaryMatch]:
         """Return one match per (canary, encoding) with its first position."""
@@ -171,11 +181,7 @@ class CanaryIndex:
                 break
         matches: list[CanaryMatch] = []
         for (canary_id, encoding), index in sorted(found.items(), key=lambda item: item[1]):
-            canary = self.canaries[canary_id]
-            snippet = redact_context(
-                text[max(0, index - 60) : index + 120],
-                canary.encodings.values(),
-            )
+            snippet = redact_context(text, self.all_encodings, anchor=index)
             matches.append(
                 CanaryMatch(
                     canary_id=canary_id,

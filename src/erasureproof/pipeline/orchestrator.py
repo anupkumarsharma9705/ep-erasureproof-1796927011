@@ -475,8 +475,12 @@ class Pipeline:
                 self.time_travel()
                 self.sweep(SweepPhase.POST_TIME_TRAVEL)
             summary = self.judge()
-            paths = self.report()
+            # Evidence is rendered from the stored run row. Finalize the run
+            # first, or first-generation evidence says `running` even though
+            # the sweep has finished. A report failure still flips it to
+            # failed through the exception handler below.
             self.store.set_run_status(self.run_id, RunStatus.COMPLETED, finished=True)
+            paths = self.report()
             return RunResult(
                 run_id=self.run_id,
                 ok=True,

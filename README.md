@@ -96,7 +96,7 @@ All state lives in one SQLite database (`<out_dir>/ep.db`). HTML, `evidence.json
 Every completed run writes:
 
 - `runs/<run_id>/report.html` — single-file report: canary map, verdicts, flows, Codex calls, limitations.
-- `runs/<run_id>/evidence.json` — machine-readable bundle with hashes of every artifact.
+- `runs/<run_id>/evidence.json` — machine-readable bundle with hashes of the map, flows, SARIF and per-run HTML artifacts. The bundle cannot include a matching hash of itself (its own SHA-256 is recorded in the run store), and the shared `latest-report.html` pointer is excluded because later runs overwrite it.
 - `runs/<run_id>/results.sarif` — CI-friendly findings (`error` / `warning` / `note`).
 - `latest-report.html` — the most recent report.
 
@@ -130,7 +130,7 @@ Key points:
 
 - **Sinks** are explicit. Supported today: `sqlite`, `files`, `logs`, `egress`, `docker_logs`, plus optional `postgres`, `redis` and `opensearch` adapters (`pip install -e ".[postgres,redis]"`).
 - **Flows** are plain HTTP steps with `${field}` templating. A persistent cookie jar holds the synthetic principal's session across signup, order, support and erase.
-- **Retention declarations** use glob locations. The location format is whatever the sweeper reports: SQLite uses `table#rowid.column`, files use `path:line`. Matching is deterministic, never fuzzy.
+- **Retention declarations** use glob locations. The location format is whatever the sweeper reports: SQLite uses `table#rowid.column` (a stable content hash instead of a rowid for `WITHOUT ROWID` tables), files use `path:line`. Matching is deterministic, never fuzzy.
 - **Egress capture** can be the built-in local capture server (`ep capture`), or a mitmproxy JSONL feed in Compose mode. The lite sandbox starts the capture server automatically for `ep demo`.
 
 ### Compose / Docker mode

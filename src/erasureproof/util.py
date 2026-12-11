@@ -91,17 +91,36 @@ def redact(value: str, *, keep: int = 3) -> str:
     return value[:keep] + "…" + value[-tail:]
 
 
-def redact_context(text: str, needles: Iterable[str], *, window: int = 36) -> str:
-    """Return a short, canary-bearing context snippet with the canary redacted."""
-    for needle in sorted(needles, key=len, reverse=True):
-        idx = text.find(needle)
-        if idx >= 0:
-            start = max(0, idx - window)
-            end = min(len(text), idx + len(needle) + window)
-            snippet = text[start:end].replace("\n", " ").replace("\r", " ")
-            snippet = re.sub(r"\s+", " ", snippet).strip()
-            return snippet.replace(needle, redact(needle))
-    snippet = re.sub(r"\s+", " ", text[: window * 2]).strip()
+def redact_context(
+    text: str,
+    needles: Iterable[str],
+    *,
+    window: int = 36,
+    anchor: int | None = None,
+) -> str:
+    """Return a short context snippet with every canary-like value redacted.
+
+    ``anchor`` is the position of the matched canary in ``text``; without it
+    the earliest needle occurrence anchors the snippet. Every needle present
+    in the snippet is masked, not just the matched one, because one line can
+    carry several canaries.
+    """
+    ordered = sorted({needle for needle in needles if needle}, key=len, reverse=True)
+    if anchor is None:
+        positions = [text.find(needle) for needle in ordered]
+        found = [position for position in positions if position >= 0]
+        anchor = min(found) if found else None
+    if anchor is None:
+        start, end = 0, window * 2
+    else:
+        focused = next((needle for needle in ordered if text.startswith(needle, anchor)), "")
+        start = max(0, anchor - window)
+        end = min(len(text), anchor + len(focused) + window)
+    snippet = text[start:end].replace("\n", " ").replace("\r", " ")
+    snippet = re.sub(r"\s+", " ", snippet).strip()
+    for needle in ordered:
+        if needle in snippet:
+            snippet = snippet.replace(needle, redact(needle))
     return snippet
 
 

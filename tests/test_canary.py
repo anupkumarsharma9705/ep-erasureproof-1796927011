@@ -63,3 +63,14 @@ def test_index_redacts_context() -> None:
     assert all(match.canary_id == email.id for match in matches)
     assert any(match.encoding == "plain" for match in matches)
     assert all(email.value not in match.context for match in matches)
+
+
+def test_index_context_masks_every_canary_on_the_line() -> None:
+    canaries = mint_canaries("run_1", "principal_1", [FieldType.EMAIL, FieldType.PHONE])
+    index = CanaryIndex(canaries)
+    email, phone = canaries
+    matches = index.search(f"email={email.value} phone={phone.value}")
+    assert {match.canary_id for match in matches} == {email.id, phone.id}
+    for match in matches:
+        assert email.value not in match.context
+        assert phone.value not in match.context

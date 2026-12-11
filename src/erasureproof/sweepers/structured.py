@@ -89,12 +89,20 @@ class SqliteSweeper(BaseSweeper):
                     )
                 except sqlite3.OperationalError:
                     cursor = conn.execute(f"SELECT * FROM {quoted} LIMIT {max_rows + 1}")
-                for row_index, row in enumerate(cursor):
+                for row in cursor:
                     if rows_scanned >= max_rows:
                         truncated_rows = True
                         break
                     rows_scanned += 1
-                    rowid = row["_ep_rowid"] if "_ep_rowid" in row.keys() else row_index
+                    if "_ep_rowid" in row.keys():
+                        row_key: str | int = row["_ep_rowid"]
+                    else:
+                        # WITHOUT ROWID tables have no stable rowid. Address
+                        # the row by its content so adding an unrelated row
+                        # cannot shift this location.
+                        row_key = sha256_text(
+                            json.dumps(dict(row), sort_keys=True, default=str)
+                        )[:16]
                     for column in row.keys():
                         if column == "_ep_rowid":
                             continue
@@ -108,7 +116,7 @@ class SqliteSweeper(BaseSweeper):
                             output.hits.append(
                                 RawHit(
                                     sink_key=self.sink_key,
-                                    location=f"{table}#{rowid}.{column}",
+                                    location=f"{table}#{row_key}.{column}",
                                     canary_id=canary_id,
                                     matched_encoding=match.encoding,
                                     redacted_context=truncate(match.context),

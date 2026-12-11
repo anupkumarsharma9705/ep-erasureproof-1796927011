@@ -96,16 +96,12 @@ class BaseSweeper(ABC):
         selected = best_match_per_canary(matches)
         hits: list[RawHit] = []
         for canary_id, match in selected.items():
-            canary = index.canaries[canary_id]
             if line_numbers:
                 line = text.count("\n", 0, match.index) + 1
                 location = f"{location_prefix}:{line}"
             else:
                 location = location_prefix
-            context = redact_context(
-                text[max(0, match.index - 80) : match.index + 160],
-                canary.encodings.values(),
-            )
+            context = redact_context(text, index.all_encodings, anchor=match.index)
             hits.append(
                 RawHit(
                     sink_key=self.sink_key,
@@ -149,8 +145,10 @@ class BaseSweeper(ABC):
         exclude: list[str] | None = None,
         ignored_dirs: set[str] | None = None,
         follow_symlinks: bool = False,
+        warnings: list[str] | None = None,
     ) -> Iterator[Path]:
         ignored = ignored_dirs or DEFAULT_IGNORED_DIRS
+        reported_ignored: set[str] = set()
         for root in roots:
             if root.is_file():
                 yield root
@@ -158,11 +156,33 @@ class BaseSweeper(ABC):
             if not root.exists():
                 continue
             for path in root.rglob("*"):
+                relative = path.relative_to(root)
+                ignored_index = next(
+                    (
+                        index
+                        for index, part in enumerate(relative.parts)
+                        if part in ignored
+                    ),
+                    None,
+                )
+                if ignored_index is not None:
+                    ignored_dir = root.joinpath(*relative.parts[: ignored_index + 1])
+                    marker = ignored_dir.as_posix()
+                    if warnings is not None and marker not in reported_ignored:
+                        reported_ignored.add(marker)
+                        warnings.append(
+                            f"{ignored_dir.relative_to(root).as_posix()}: ignored directory "
+                            f"'{relative.parts[ignored_index]}' not scanned; contents not verified"
+                        )
+                    continue
+                if path.is_symlink() and not follow_symlinks:
+                    if warnings is not None:
+                        warnings.append(
+                            f"{relative.as_posix()}: symlink not followed; "
+                            "target contents not verified"
+                        )
+                    continue
                 if path.is_dir():
-                    continue
-                if any(part in ignored for part in path.parts):
-                    continue
-                if not follow_symlinks and path.is_symlink():
                     continue
                 posix = path.as_posix()
                 if include and not any(fnmatch.fnmatch(posix, pattern) for pattern in include):
